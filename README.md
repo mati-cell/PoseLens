@@ -6,23 +6,23 @@
 
 ## Core Capabilities
 
-- **Pose Overlays**: Clean, non-intrusive silhouette and framing guides tailored to portrait, solo, and multi-subject compositions.
-- **Live AI Coach**: Real-time frame analysis and concise, actionable posture and framing cues delivered via Google Gemini and hands-free voice guidance.
-- **Soft Light**: Adjustable screen fill-light with color temperature and intensity controls for balanced low-light selfies without harsh flash.
-- **Best Shots Curation**: Automated burst evaluation for sequences of 2 to 10 photos, classifying each candidate into `POST`, `KEEP`, or `DELETE` with clear visual reasoning.
+- **Pose Overlays & Category Filters**: Rule-of-thirds viewfinder brackets and normalized landmark guides across `PORTRAIT`, `SELFIE`, `SOLO`, and `COUPLE` compositions.
+- **Live AI Coach**: Real-time frame analysis with configurable polling and concise, actionable posture and framing cues powered by Google Gemini and hands-free voice guidance (`expo-speech`).
+- **Soft Light**: Adjustable screen fill-light with Kelvin color temperature presets (`WARM`, `GOLDEN_HOUR`, `NEUTRAL`, `COOL`), intensity controls, and automatic device brightness synchronization.
+- **Best Shots Curation**: Automated burst evaluation for sequences of 2 to 10 photos, classifying each candidate into `POST`, `KEEP`, or `DELETE` with visual thumbnails, category filters, gallery export, and batch cleanup.
 
 ---
 
 ## Architecture
 
-PoseLens is structured around **Clean Architecture** and **Ports & Adapters**, ensuring that core photography rules and AI orchestration remain completely decoupled from React Native UI and third-party SDKs.
+PoseLens is structured around **Clean Architecture** and **Ports & Adapters**, ensuring that core photography rules and AI orchestration remain completely decoupled from React Native UI and third-party SDKs. Layer boundaries are automatically enforced by static architecture tests in CI.
 
 ```mermaid
 flowchart TD
-    P["Presentation Layer<br/>(Screens, Camera UI, Pose Overlays, Soft Light)"]
-    A["Application Layer<br/>(Use Cases & Orchestration)"]
-    D["Domain Layer<br/>(Entities, Rules, BurstValidator, Ports)"]
-    I["Infrastructure Layer<br/>(Gemini Adapter, TTS Adapter, Camera & Storage)"]
+    P["Presentation Layer<br/>(StudioScreen, CameraStudioContainer, PoseOverlayCanvas, SoftLightOverlay, BurstCurationSheet)"]
+    A["Application Layer<br/>(CoachPoseSessionUseCase, CurateBurstUseCase, AdjustSoftLightUseCase, ManageCuratedShotUseCase)"]
+    D["Domain Layer<br/>(Entities, Policies, BurstValidator, CurationPolicy, Service Ports)"]
+    I["Infrastructure Layer<br/>(Gemini Adapters, Expo Speech, Image Manipulator, Brightness, Media Library)"]
 
     P --> A
     A --> D
@@ -33,17 +33,18 @@ flowchart TD
 
 | Layer | Directory | Responsibility |
 | :--- | :--- | :--- |
-| **Domain** | `src/domain/` | Pure business entities (`PoseGuide`, `CoachingFeedback`, `ShotCandidate`, `CuratedShotCategory`), deterministic validation (`BurstValidator`), and service ports (`PoseCoachPort`, `PhotoCuratorPort`, `VoiceGuidancePort`). Zero external dependencies. |
-| **Application** | `src/application/` | Use cases coordinating domain rules and ports (e.g., live coaching session, burst curation workflow). |
-| **Infrastructure** | `src/infrastructure/` | Concrete implementations for Google Gemini API, Text-to-Speech, image normalization, and device storage. |
-| **Presentation** | `src/presentation/` | Expo / React Native views, camera preview, overlays, and UI state bindings. |
+| **Domain** | `src/domain/` | Pure business entities (`PoseGuide`, `CoachingFeedback`, `ShotCandidate`, `SoftLightConfig`), deterministic rules (`BurstValidator`, `CurationPolicy`, `SoftLightPolicy`, `ImagePayloadPolicy`), and service ports (`PoseCoachPort`, `PhotoCuratorPort`, `VoiceGuidancePort`, `PhotoLibraryPort`). Zero external dependencies. |
+| **Application** | `src/application/` | Use cases coordinating domain rules and ports (`CoachPoseSessionUseCase`, `CurateBurstUseCase`, `AdjustSoftLightUseCase`, `ManageCuratedShotUseCase`). |
+| **Infrastructure** | `src/infrastructure/` | Concrete adapters for Google Gemini API (`GeminiHttpClient`, `GeminiPoseCoachAdapter`, `GeminiPhotoCuratorAdapter`, `GeminiResponseParser`), `expo-speech`, `expo-image-manipulator`, `expo-brightness`, `expo-file-system`, and `expo-media-library`. |
+| **Presentation** | `src/presentation/` | Expo / React Native views, live camera viewfinder container, pose overlays, Soft Light frame, and burst curation sheet. |
 
 ---
 
 ## Tech Stack
 
 - **Framework**: React Native + Expo (SDK 54) + TypeScript (`strict` mode)
-- **Testing**: Vitest (fast unit & domain TDD suite)
+- **Native Modules**: `expo-camera`, `expo-speech`, `expo-image-manipulator`, `expo-brightness`, `expo-file-system`, `expo-media-library`
+- **Testing & Quality**: Vitest (59 unit & architecture boundary tests), TypeScript strict checks, GitHub Actions CI
 - **AI & Coaching**: Google Gemini API (multimodal frame analysis & structured JSON curation)
 - **Architecture**: Clean Architecture, SOLID principles, Ports & Adapters
 
@@ -53,18 +54,21 @@ flowchart TD
 
 ```text
 PoseLens/
+├── .github/workflows/ci.yml # Automated CI (typecheck + unit & boundary tests)
+├── App.tsx                  # Root application shell
+├── index.ts                 # Expo root component registration
 ├── src/
-│   ├── domain/
-│   │   ├── errors/          # Explicit domain errors
-│   │   ├── models/          # Entities & value objects
-│   │   ├── ports/           # Service interfaces (AI, curation, voice)
-│   │   └── validation/      # Deterministic domain validators
-│   ├── application/         # Use cases & application services
-│   ├── infrastructure/      # External adapters (Gemini, TTS, camera)
-│   └── presentation/        # Mobile UI screens & components
+│   ├── domain/              # Pure models, errors, ports, and deterministic policies
+│   ├── application/         # Use cases & orchestration services
+│   ├── infrastructure/      # Gemini HTTP/JSON adapters, Expo drivers & composition root
+│   └── presentation/        # Design tokens, screens & studio UI components
 ├── tests/
-│   └── domain/              # Unit tests for domain models & rules
+│   ├── architecture/        # Static Clean Architecture dependency boundary tests
+│   ├── domain/              # Unit tests for domain models, validators & policies
+│   ├── application/         # Unit tests for application use cases
+│   └── infrastructure/      # Unit tests for Gemini parser & Expo adapters
 ├── .env.example             # Environment variable template
+├── app.json
 ├── tsconfig.json
 ├── vitest.config.ts
 └── package.json

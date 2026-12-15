@@ -9,6 +9,7 @@ import {
 import {
   type CoachingFeedback,
   DEFAULT_SOFT_LIGHT_CONFIG,
+  type PoseCategory,
   type PoseGuide,
   PoseGuideCatalog,
   type ShotCandidate,
@@ -44,6 +45,17 @@ export interface StudioScreenProps {
   readonly onDiscardBatchRequest?: (uris: readonly string[]) => Promise<number>;
 }
 
+const POSE_CATEGORY_FILTERS: readonly {
+  readonly id: 'ALL' | PoseCategory;
+  readonly label: string;
+}[] = [
+  { id: 'ALL', label: 'Todas' },
+  { id: 'PORTRAIT', label: 'Retrato' },
+  { id: 'SELFIE', label: 'Selfie' },
+  { id: 'SOLO', label: 'Solo' },
+  { id: 'COUPLE', label: 'Dúo' },
+];
+
 const SOFT_LIGHT_PRESETS: readonly { readonly id: SoftLightPreset; readonly label: string }[] = [
   { id: 'WARM', label: 'Cálida' },
   { id: 'GOLDEN_HOUR', label: 'Dorada' },
@@ -66,6 +78,12 @@ export function StudioScreen({
   const softLightUseCase = useMemo(() => new AdjustSoftLightUseCase(), []);
   const guides = useMemo(() => PoseGuideCatalog.getAll(), []);
 
+  const [selectedCategory, setSelectedCategory] = useState<'ALL' | PoseCategory>('ALL');
+  const visibleGuides = useMemo(
+    () =>
+      selectedCategory === 'ALL' ? guides : PoseGuideCatalog.getByCategory(selectedCategory),
+    [guides, selectedCategory],
+  );
   const [activeGuide, setActiveGuide] = useState<PoseGuide | null>(guides[0] ?? null);
   const [softLight, setSoftLight] = useState<SoftLightConfig>(DEFAULT_SOFT_LIGHT_CONFIG);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
@@ -347,8 +365,31 @@ export function StudioScreen({
           </View>
         ) : null}
 
+        <View style={styles.categoryRow}>
+          {POSE_CATEGORY_FILTERS.map((cat) => {
+            const selected = selectedCategory === cat.id;
+            return (
+              <Pressable
+                key={cat.id}
+                onPress={() => setSelectedCategory(cat.id)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                style={({ pressed }) => [
+                  styles.categoryTab,
+                  selected && styles.categoryTabActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.categoryTabText, selected && styles.categoryTabTextActive]}>
+                  {cat.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
         <View style={styles.guideRow}>
-          {guides.map((guide) => {
+          {visibleGuides.map((guide) => {
             const selected = activeGuide?.id === guide.id;
             return (
               <Pressable
@@ -563,6 +604,31 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     minWidth: 44,
     textAlign: 'center',
+  },
+  categoryRow: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  categoryTab: {
+    flex: 1,
+    minHeight: MIN_TOUCH_TARGET_DP,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  categoryTabActive: {
+    borderColor: colors.accent,
+    backgroundColor: colors.surfaceElevated,
+  },
+  categoryTabText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  categoryTabTextActive: {
+    color: colors.accent,
   },
   guideRow: {
     flexDirection: 'row',

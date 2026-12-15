@@ -23,6 +23,11 @@ export function PoseOverlayCanvas({
         </View>
       ) : null}
 
+      <View style={[styles.cornerBracket, styles.topLeft]} />
+      <View style={[styles.cornerBracket, styles.topRight]} />
+      <View style={[styles.cornerBracket, styles.bottomLeft]} />
+      <View style={[styles.cornerBracket, styles.bottomRight]} />
+
       {guide
         ? guide.landmarks.map((landmark) => (
             <View
@@ -48,6 +53,9 @@ export function PoseOverlayCanvas({
   );
 }
 
+const BRACKET_SIZE = 18;
+const BRACKET_INSET = 14;
+
 const styles = StyleSheet.create({
   gridLineHorizontal: {
     position: 'absolute',
@@ -62,6 +70,36 @@ const styles = StyleSheet.create({
     bottom: 0,
     width: 1,
     backgroundColor: 'rgba(244, 246, 250, 0.14)',
+  },
+  cornerBracket: {
+    position: 'absolute',
+    width: BRACKET_SIZE,
+    height: BRACKET_SIZE,
+    borderColor: 'rgba(244, 246, 250, 0.45)',
+  },
+  topLeft: {
+    top: BRACKET_INSET,
+    left: BRACKET_INSET,
+    borderTopWidth: 2,
+    borderLeftWidth: 2,
+  },
+  topRight: {
+    top: BRACKET_INSET,
+    right: BRACKET_INSET,
+    borderTopWidth: 2,
+    borderRightWidth: 2,
+  },
+  bottomLeft: {
+    bottom: BRACKET_INSET,
+    left: BRACKET_INSET,
+    borderBottomWidth: 2,
+    borderLeftWidth: 2,
+  },
+  bottomRight: {
+    bottom: BRACKET_INSET,
+    right: BRACKET_INSET,
+    borderBottomWidth: 2,
+    borderRightWidth: 2,
   },
   landmarkDot: {
     position: 'absolute',

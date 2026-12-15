@@ -89,6 +89,7 @@ export function StudioScreen({
   const [activeGuide, setActiveGuide] = useState<PoseGuide | null>(guides[0] ?? null);
   const [softLight, setSoftLight] = useState<SoftLightConfig>(DEFAULT_SOFT_LIGHT_CONFIG);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [showGrid, setShowGrid] = useState(true);
   const [liveCoachActive, setLiveCoachActive] = useState(false);
   const [burstCount, setBurstCount] = useState<number>(4);
 
@@ -269,6 +270,22 @@ export function StudioScreen({
           <Text style={styles.title}>PoseLens</Text>
           <View style={styles.headerControls}>
             <Pressable
+              onPress={() => setShowGrid((prev) => !prev)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: showGrid }}
+              accessibilityLabel="Cuadrícula de tercios"
+              style={({ pressed }) => [
+                styles.controlChip,
+                showGrid && styles.controlChipActive,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={[styles.controlChipText, showGrid && styles.controlChipTextActive]}>
+                {showGrid ? 'Rejilla: Sí' : 'Rejilla'}
+              </Text>
+            </Pressable>
+
+            <Pressable
               onPress={() => setLiveCoachActive((prev) => !prev)}
               accessibilityRole="switch"
               accessibilityState={{ checked: liveCoachActive }}
@@ -308,7 +325,7 @@ export function StudioScreen({
 
         <View style={styles.viewfinder}>
           {renderViewfinder ? renderViewfinder() : null}
-          <PoseOverlayCanvas guide={activeGuide} />
+          <PoseOverlayCanvas guide={activeGuide} showGrid={showGrid} />
           <SoftLightOverlay config={softLight} />
         </View>
 

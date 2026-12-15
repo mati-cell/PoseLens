@@ -1,0 +1,183 @@
+import React, { useCallback, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { CameraView, useCameraPermissions, type CameraType } from 'expo-camera';
+import type { ShotCandidate } from '@domain/index';
+import type { PoseLensContainer } from '@infrastructure/index';
+import { StudioScreen } from '@presentation/screens/StudioScreen';
+import {
+  colors,
+  MIN_TOUCH_TARGET_DP,
+  radii,
+  spacing,
+  typography,
+} from '@presentation/theme/tokens';
+
+const DEFAULT_BURST_SHOT_COUNT = 4;
+
+export interface CameraStudioContainerProps {
+  readonly container: PoseLensContainer;
+}
+
+export function CameraStudioContainer({
+  container,
+}: CameraStudioContainerProps): React.JSX.Element {
+  const [permission, requestPermission] = useCameraPermissions();
+  const [facing, setFacing] = useState<CameraType>('front');
+  const cameraRef = useRef<CameraView | null>(null);
+
+  const captureNormalizedFrame = useCallback(async () => {
+    const camera = cameraRef.current;
+    if (!camera) {
+      throw new Error('La cámara aún no está lista.');
+    }
+
+    const photo = await camera.takePictureAsync({ quality: 0.7, skipProcessing: true });
+    if (!photo) {
+      throw new Error('No se pudo capturar el encuadre.');
+    }
+
+    return container.imageNormalizer.normalizeForAnalysis({
+      uri: photo.uri,
+      width: photo.width,
+      height: photo.height,
+    });
+  }, [container.imageNormalizer]);
+
+  const captureBurst = useCallback(async (): Promise<readonly ShotCandidate[]> => {
+    const camera = cameraRef.current;
+    if (!camera) {
+      throw new Error('La cámara aún no está lista.');
+    }
+
+    const shots: ShotCandidate[] = [];
+    for (let idx = 0; idx < DEFAULT_BURST_SHOT_COUNT; idx += 1) {
+      const photo = await camera.takePictureAsync({ quality: 0.75, skipProcessing: true });
+      if (photo) {
+        shots.push({
+          id: `toma-${idx + 1}`,
+          uri: photo.uri,
+          capturedAtEpochMs: Date.now(),
+          width: photo.width,
+          height: photo.height,
+        });
+      }
+    }
+
+    return shots;
+  }, []);
+
+  if (!permission) {
+    return (
+      <SafeAreaView style={styles.centeredScreen}>
+        <ActivityIndicator size="large" color={colors.accent} />
+        <Text style={styles.stateText}>Verificando permisos de cámara…</Text>
+      </SafeAreaView>
+    );
+  }
+
+  if (!permission.granted) {
+    return (
+      <SafeAreaView style={styles.centeredScreen}>
+        <Text style={styles.title}>Permiso de cámara requerido</Text>
+        <Text style={styles.stateText}>
+          PoseLens necesita acceso a la cámara para mostrar guías de pose y analizar tus tomas.
+        </Text>
+        <Pressable
+          onPress={() => void requestPermission()}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+        >
+          <Text style={styles.primaryButtonText}>Permitir cámara</Text>
+        </Pressable>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <View style={styles.root}>
+      <CameraView ref={cameraRef} style={styles.hiddenCameraMount} facing={facing} />
+      <View style={styles.flipBar}>
+        <Pressable
+          onPress={() => setFacing((prev) => (prev === 'front' ? 'back' : 'front'))}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.flipButton, pressed && styles.pressed]}
+        >
+          <Text style={styles.flipText}>
+            {facing === 'front' ? 'Cámara frontal' : 'Cámara trasera'}
+          </Text>
+        </Pressable>
+      </View>
+      <StudioScreen
+        coachUseCase={container.coachUseCase}
+        curateBurstUseCase={container.curateBurstUseCase}
+        onCaptureFrameRequest={captureNormalizedFrame}
+        onCaptureBurstRequest={captureBurst}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  hiddenCameraMount: {
+    position: 'absolute',
+    width: 1,
+    height: 1,
+    opacity: 0,
+  },
+  flipBar: {
+    position: 'absolute',
+    top: spacing.xxl,
+    right: spacing.lg,
+    zIndex: 10,
+  },
+  flipButton: {
+    minHeight: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    justifyContent: 'center',
+  },
+  flipText: {
+    ...typography.caption,
+    color: colors.textPrimary,
+  },
+  centeredScreen: {
+    flex: 1,
+    backgroundColor: colors.background,
+    padding: spacing.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+  },
+  title: {
+    ...typography.title,
+    color: colors.textPrimary,
+    textAlign: 'center',
+  },
+  stateText: {
+    ...typography.body,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+  primaryButton: {
+    minHeight: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.xl,
+    borderRadius: radii.md,
+    backgroundColor: colors.accent,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  primaryButtonText: {
+    ...typography.section,
+    color: colors.textOnAccent,
+  },
+  pressed: {
+    opacity: 0.85,
+  },
+});

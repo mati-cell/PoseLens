@@ -59,6 +59,8 @@ const POSE_CATEGORY_FILTERS: readonly {
   { id: 'ALL', label: 'Todas' },
   { id: 'PORTRAIT', label: 'Retrato' },
   { id: 'SELFIE', label: 'Selfie' },
+  { id: 'MIRROR', label: 'Espejo' },
+  { id: 'SEATED', label: 'Sentado' },
   { id: 'SOLO', label: 'Solo' },
   { id: 'COUPLE', label: 'Dúo' },
 ];
@@ -478,7 +480,11 @@ export function StudioScreen({
           </View>
         ) : null}
 
-        <View style={styles.categoryRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.categoryRow}
+        >
           {POSE_CATEGORY_FILTERS.map((cat) => {
             const selected = selectedCategory === cat.id;
             return (
@@ -506,7 +512,7 @@ export function StudioScreen({
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
 
         <View style={styles.guideRow}>
           {visibleGuides.map((guide) => {
@@ -748,8 +754,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   categoryTab: {
-    flex: 1,
     minHeight: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.md,
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.borderSubtle,

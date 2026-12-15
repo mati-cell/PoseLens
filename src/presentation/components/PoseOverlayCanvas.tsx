@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { PoseGuide } from '@domain/index';
+import Svg, { Circle, Line } from 'react-native-svg';
+import type { PoseGuide, PoseLandmark } from '@domain/index';
 import { colors, radii, spacing, typography } from '@presentation/theme/tokens';
 
 export interface PoseOverlayCanvasProps {
@@ -12,6 +13,17 @@ export function PoseOverlayCanvas({
   guide,
   showGrid = true,
 }: PoseOverlayCanvasProps): React.JSX.Element {
+  const landmarkMap = useMemo(() => {
+    const map = new Map<string, PoseLandmark>();
+    if (!guide) {
+      return map;
+    }
+    for (const lm of guide.landmarks) {
+      map.set(lm.label, lm);
+    }
+    return map;
+  }, [guide]);
+
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
       {showGrid ? (
@@ -28,20 +40,46 @@ export function PoseOverlayCanvas({
       <View style={[styles.cornerBracket, styles.bottomLeft]} />
       <View style={[styles.cornerBracket, styles.bottomRight]} />
 
-      {guide
-        ? guide.landmarks.map((landmark) => (
-            <View
+      {guide ? (
+        <Svg
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          style={StyleSheet.absoluteFillObject}
+        >
+          {guide.connections?.map(([fromLabel, toLabel]) => {
+            const from = landmarkMap.get(fromLabel);
+            const to = landmarkMap.get(toLabel);
+            if (!from || !to) {
+              return null;
+            }
+            return (
+              <Line
+                key={`${fromLabel}-${toLabel}`}
+                x1={from.x * 100}
+                y1={from.y * 100}
+                x2={to.x * 100}
+                y2={to.y * 100}
+                stroke="rgba(245, 166, 35, 0.68)"
+                strokeWidth="0.9"
+                strokeDasharray="2.5, 2"
+                strokeLinecap="round"
+              />
+            );
+          })}
+
+          {guide.landmarks.map((landmark) => (
+            <Circle
               key={landmark.label}
-              style={[
-                styles.landmarkDot,
-                {
-                  left: `${landmark.x * 100}%`,
-                  top: `${landmark.y * 100}%`,
-                },
-              ]}
+              cx={landmark.x * 100}
+              cy={landmark.y * 100}
+              r="1.9"
+              stroke={colors.accent}
+              strokeWidth="0.8"
+              fill="rgba(245, 166, 35, 0.28)"
             />
-          ))
-        : null}
+          ))}
+        </Svg>
+      ) : null}
 
       {guide ? (
         <View style={styles.hintPill}>
@@ -100,17 +138,6 @@ const styles = StyleSheet.create({
     right: BRACKET_INSET,
     borderBottomWidth: 2,
     borderRightWidth: 2,
-  },
-  landmarkDot: {
-    position: 'absolute',
-    width: 12,
-    height: 12,
-    marginLeft: -6,
-    marginTop: -6,
-    borderRadius: radii.pill,
-    borderWidth: 2,
-    borderColor: colors.accent,
-    backgroundColor: 'rgba(245, 166, 35, 0.28)',
   },
   hintPill: {
     position: 'absolute',

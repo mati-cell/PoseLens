@@ -52,6 +52,10 @@ export class ExpoPreferencesAdapter implements PreferencesPort {
           typeof parsed['hasCompletedOnboarding'] === 'boolean'
             ? parsed['hasCompletedOnboarding']
             : DEFAULT_STUDIO_PREFERENCES.hasCompletedOnboarding,
+        subjectGender:
+          parsed['subjectGender'] === 'FEMALE' || parsed['subjectGender'] === 'MALE'
+            ? parsed['subjectGender']
+            : DEFAULT_STUDIO_PREFERENCES.subjectGender,
       };
     } catch {
       return DEFAULT_STUDIO_PREFERENCES;

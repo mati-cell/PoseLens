@@ -37,6 +37,16 @@ describe('PoseGuideCatalog', () => {
     expect(PoseGuideCatalog.getByCategory('SEATED').length).toBeGreaterThanOrEqual(2);
   });
 
+  it('filters guides by subject gender including UNISEX guides', () => {
+    const maleGuides = PoseGuideCatalog.getByGender('MALE');
+    const femaleGuides = PoseGuideCatalog.getByGender('FEMALE');
+
+    expect(maleGuides.length).toBeGreaterThanOrEqual(9);
+    expect(femaleGuides.every((g) => g.subjectGender === 'FEMALE' || g.subjectGender === 'UNISEX')).toBe(
+      true,
+    );
+  });
+
   it('finds a pose guide by id and returns undefined when missing', () => {
     expect(PoseGuideCatalog.findById('portrait-thirds')?.category).toBe('PORTRAIT');
     expect(PoseGuideCatalog.findById('mirror-classic')?.category).toBe('MIRROR');

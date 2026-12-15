@@ -1,12 +1,12 @@
 export type PoseCategory = 'PORTRAIT' | 'SOLO' | 'COUPLE' | 'SELFIE' | 'MIRROR' | 'SEATED';
 
+export type PoseSubjectGender = 'MALE' | 'FEMALE';
+
 export type PoseOverlayKey =
   | 'portrait_classic'
   | 'selfie_angle'
   | 'seated_relaxed'
-  | 'mirror_classic'
-  | 'walking_editorial'
-  | 'couple_close';
+  | 'walking_editorial';
 
 export interface PoseLandmark {
   readonly x: number;
@@ -20,6 +20,7 @@ export interface PoseGuide {
   readonly id: string;
   readonly title: string;
   readonly category: PoseCategory;
+  readonly subjectGender: PoseSubjectGender | 'UNISEX';
   readonly overlayKey: PoseOverlayKey;
   readonly framingHint: string;
   readonly landmarks: readonly PoseLandmark[];

@@ -26,6 +26,7 @@ import {
   DEFAULT_STUDIO_PREFERENCES,
   type PoseGuide,
   PoseGuideCatalog,
+  type PoseSubjectGender,
   type ShotCandidate,
   type SoftLightConfig,
   type SoftLightPreset,
@@ -118,6 +119,9 @@ export function StudioScreen({
   );
   const [liveCoachActive, setLiveCoachActive] = useState(false);
   const [burstCount, setBurstCount] = useState<number>(initialPreferences.burstCount);
+  const [subjectGender, setSubjectGender] = useState<PoseSubjectGender>(
+    initialPreferences.subjectGender,
+  );
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean>(
     initialPreferences.hasCompletedOnboarding,
   );
@@ -158,8 +162,17 @@ export function StudioScreen({
       timerSeconds,
       burstCount,
       hasCompletedOnboarding,
+      subjectGender,
     });
-  }, [burstCount, hasCompletedOnboarding, onPreferencesChange, showGrid, timerSeconds, voiceEnabled]);
+  }, [
+    burstCount,
+    hasCompletedOnboarding,
+    onPreferencesChange,
+    showGrid,
+    subjectGender,
+    timerSeconds,
+    voiceEnabled,
+  ]);
 
   const cancelCountdown = useCallback(() => {
     if (countdownTimerRef.current !== null) {
@@ -672,6 +685,8 @@ export function StudioScreen({
       <PosePickerModal
         visible={posePickerVisible}
         activeGuide={activeGuide}
+        subjectGender={subjectGender}
+        onChangeSubjectGender={setSubjectGender}
         onSelectGuide={setActiveGuide}
         onClose={() => setPosePickerVisible(false)}
       />

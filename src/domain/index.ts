@@ -12,6 +12,7 @@ export type {
   PoseGuide,
   PoseLandmark,
   PoseOverlayKey,
+  PoseSubjectGender,
 } from './models/PoseGuide';
 export { PoseGuideCatalog } from './models/PoseGuideCatalog';
 export type { CuratedShotResult, ShotCandidate } from './models/ShotCandidate';

@@ -1,3 +1,4 @@
+import type * as BrightnessModule from 'expo-brightness';
 import type { SoftLightConfig } from '@domain/index';
 
 export interface BrightnessDriver {
@@ -29,8 +30,7 @@ export class ExpoSoftLightBrightnessAdapter {
 }
 
 export function createExpoBrightnessDriver(): BrightnessDriver {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const Brightness = require('expo-brightness') as typeof import('expo-brightness');
+  const Brightness = require('expo-brightness') as typeof BrightnessModule;
   return {
     getBrightnessAsync: () => Brightness.getBrightnessAsync(),
     setBrightnessAsync: (value) => Brightness.setBrightnessAsync(value),

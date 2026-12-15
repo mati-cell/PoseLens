@@ -1,3 +1,4 @@
+import type * as SpeechModule from 'expo-speech';
 import type { VoiceGuidancePort } from '@domain/index';
 
 export interface SpeechDriver {
@@ -31,8 +32,7 @@ export class ExpoVoiceGuidanceAdapter implements VoiceGuidancePort {
 
 export function createExpoSpeechDriver(): SpeechDriver {
   // Lazy-require to keep pure Node test runs free of React Native runtime imports.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const Speech = require('expo-speech') as typeof import('expo-speech');
+  const Speech = require('expo-speech') as typeof SpeechModule;
   return {
     speak: (text, options) => Speech.speak(text, options),
     stop: () => Speech.stop(),

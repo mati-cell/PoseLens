@@ -1,3 +1,4 @@
+import type * as ImageManipulatorModule from 'expo-image-manipulator';
 import { DEFAULT_JPEG_QUALITY, ImagePayloadPolicy } from '@domain/index';
 import { InfrastructureError } from '@infrastructure/errors/InfrastructureError';
 import type { ShotImageLoader } from '@infrastructure/gemini/GeminiPhotoCuratorAdapter';
@@ -78,8 +79,7 @@ export class ExpoImageNormalizerAdapter implements ShotImageLoader {
 }
 
 export function createExpoImageManipulatorDriver(): ImageManipulatorDriver {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const ImageManipulator = require('expo-image-manipulator') as typeof import('expo-image-manipulator');
+  const ImageManipulator = require('expo-image-manipulator') as typeof ImageManipulatorModule;
   return {
     manipulate: (uri, actions, options) =>
       ImageManipulator.manipulateAsync(uri, [...actions], {

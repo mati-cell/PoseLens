@@ -1,3 +1,5 @@
+import type * as FileSystemModule from 'expo-file-system';
+import type * as MediaLibraryModule from 'expo-media-library';
 import type { PhotoLibraryPort } from '@domain/index';
 import { InfrastructureError } from '@infrastructure/errors/InfrastructureError';
 
@@ -47,16 +49,14 @@ export class ExpoFilePhotoLibraryAdapter implements PhotoLibraryPort {
 }
 
 export function createExpoFileDeletionDriver(): FileDeletionDriver {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const FileSystem = require('expo-file-system') as typeof import('expo-file-system');
+  const FileSystem = require('expo-file-system') as typeof FileSystemModule;
   return {
     deleteAsync: (uri, options) => FileSystem.deleteAsync(uri, options),
   };
 }
 
 export function createExpoMediaLibraryDriver(): MediaLibraryDriver {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const MediaLibrary = require('expo-media-library') as typeof import('expo-media-library');
+  const MediaLibrary = require('expo-media-library') as typeof MediaLibraryModule;
   return {
     requestPermissionsAsync: () => MediaLibrary.requestPermissionsAsync(),
     saveToLibraryAsync: (uri) => MediaLibrary.saveToLibraryAsync(uri),

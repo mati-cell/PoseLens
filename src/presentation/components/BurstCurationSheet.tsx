@@ -14,7 +14,9 @@ import {
   type CuratedShotResult,
   CurationStats,
   type ShotCandidate,
+  ShotComparisonPolicy,
 } from '@domain/index';
+import { ShotComparisonCard } from '@presentation/components/ShotComparisonCard';
 import {
   colors,
   MIN_TOUCH_TARGET_DP,
@@ -149,9 +151,15 @@ export function BurstCurationSheet({
   onCleanDeletedShots,
 }: BurstCurationSheetProps): React.JSX.Element {
   const [filter, setFilter] = useState<CurationFilter>('ALL');
+  const [showComparison, setShowComparison] = useState(true);
 
   const stats = useMemo(
     () => (summary ? CurationStats.summarize(summary.results) : null),
+    [summary],
+  );
+
+  const comparisonPair = useMemo(
+    () => (summary ? ShotComparisonPolicy.selectTopPair(summary.results) : null),
     [summary],
   );
 
@@ -211,6 +219,29 @@ export function BurstCurationSheet({
           {summary.deleteShots.length} descartar
         </Text>
       </View>
+
+      {comparisonPair ? (
+        <View style={styles.comparisonBlock}>
+          <Pressable
+            onPress={() => setShowComparison((prev) => !prev)}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.compareToggle, pressed && styles.pressed]}
+          >
+            <Text style={styles.compareToggleText}>
+              {showComparison ? 'Ocultar comparativa' : 'Comparar mejores tomas'}
+            </Text>
+          </Pressable>
+
+          {showComparison ? (
+            <ShotComparisonCard
+              pair={comparisonPair}
+              shotsById={shotsById}
+              savedShotIds={savedShotIds}
+              onSaveShot={onSaveShot}
+            />
+          ) : null}
+        </View>
+      ) : null}
 
       {summary.deleteShots.length > 0 && onCleanDeletedShots ? (
         <Pressable
@@ -385,6 +416,23 @@ const styles = StyleSheet.create({
   },
   saveButtonTextDone: {
     color: colors.textOnAccent,
+  },
+  comparisonBlock: {
+    gap: spacing.sm,
+  },
+  compareToggle: {
+    minHeight: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  compareToggleText: {
+    ...typography.caption,
+    color: colors.accent,
   },
   cleanAllButton: {
     minHeight: MIN_TOUCH_TARGET_DP,

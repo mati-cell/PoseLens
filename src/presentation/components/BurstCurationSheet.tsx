@@ -9,7 +9,12 @@ import {
   View,
 } from 'react-native';
 import type { CurateBurstSummary } from '@application/index';
-import type { CuratedShotCategory, CuratedShotResult, ShotCandidate } from '@domain/index';
+import {
+  type CuratedShotCategory,
+  type CuratedShotResult,
+  CurationStats,
+  type ShotCandidate,
+} from '@domain/index';
 import {
   colors,
   MIN_TOUCH_TARGET_DP,
@@ -145,6 +150,11 @@ export function BurstCurationSheet({
 }: BurstCurationSheetProps): React.JSX.Element {
   const [filter, setFilter] = useState<CurationFilter>('ALL');
 
+  const stats = useMemo(
+    () => (summary ? CurationStats.summarize(summary.results) : null),
+    [summary],
+  );
+
   const filteredResults = useMemo(() => {
     if (!summary) {
       return [];
@@ -196,6 +206,7 @@ export function BurstCurationSheet({
       <View style={styles.summaryRow}>
         <Text style={styles.summaryTitle}>Mejores tomas</Text>
         <Text style={styles.summaryCounts}>
+          {stats ? `Prom. ${stats.averageScore}/100 · ` : ''}
           {summary.postShots.length} publicar · {summary.keepShots.length} conservar ·{' '}
           {summary.deleteShots.length} descartar
         </Text>

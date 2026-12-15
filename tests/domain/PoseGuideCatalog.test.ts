@@ -5,7 +5,7 @@ describe('PoseGuideCatalog', () => {
   it('exposes built-in pose guides with valid normalized landmarks', () => {
     const all = PoseGuideCatalog.getAll();
 
-    expect(all.length).toBeGreaterThanOrEqual(4);
+    expect(all.length).toBeGreaterThanOrEqual(6);
     for (const guide of all) {
       expect(guide.id.trim().length).toBeGreaterThan(0);
       expect(guide.landmarks.length).toBeGreaterThan(0);
@@ -18,10 +18,15 @@ describe('PoseGuideCatalog', () => {
     }
   });
 
-  it('filters guides by category', () => {
-    const selfies = PoseGuideCatalog.getByCategory('SELFIE');
+  it('filters guides by every supported category', () => {
+    expect(PoseGuideCatalog.getByCategory('PORTRAIT').length).toBeGreaterThanOrEqual(2);
+    expect(PoseGuideCatalog.getByCategory('SELFIE').length).toBeGreaterThanOrEqual(2);
+    expect(PoseGuideCatalog.getByCategory('SOLO').length).toBeGreaterThanOrEqual(1);
+    expect(PoseGuideCatalog.getByCategory('COUPLE').length).toBeGreaterThanOrEqual(2);
+  });
 
-    expect(selfies.length).toBeGreaterThanOrEqual(1);
-    expect(selfies.every((g) => g.category === 'SELFIE')).toBe(true);
+  it('finds a pose guide by id and returns undefined when missing', () => {
+    expect(PoseGuideCatalog.findById('portrait-thirds')?.category).toBe('PORTRAIT');
+    expect(PoseGuideCatalog.findById('non-existent-id')).toBeUndefined();
   });
 });

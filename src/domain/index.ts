@@ -11,6 +11,7 @@ export type { AnalyzeFrameInput, PoseCoachPort } from './ports/PoseCoachPort';
 export type { VoiceGuidancePort } from './ports/VoiceGuidancePort';
 export { BurstValidator, MAX_BURST_SHOTS, MIN_BURST_SHOTS } from './validation/BurstValidator';
 export { CurationPolicy, MAX_POST_PICKS } from './validation/CurationPolicy';
+export { type BurstCurationMetrics, CurationStats } from './validation/CurationStats';
 export {
   DEFAULT_JPEG_QUALITY,
   DEFAULT_MAX_IMAGE_EDGE_PX,

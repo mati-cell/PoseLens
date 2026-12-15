@@ -43,8 +43,8 @@ flowchart TD
 ## Tech Stack
 
 - **Framework**: React Native + Expo (SDK 54) + TypeScript (`strict` mode)
-- **Native Modules**: `expo-camera`, `expo-speech`, `expo-image-manipulator`, `expo-brightness`, `expo-file-system`, `expo-media-library`, `expo-haptics`
-- **Testing & Quality**: Vitest (65 unit, integration & architecture boundary tests), ESLint, TypeScript strict checks, GitHub Actions CI
+- **Native Modules**: `expo-camera`, `expo-speech`, `expo-image-manipulator`, `expo-brightness`, `expo-file-system`, `expo-media-library`, `expo-haptics`, `react-native-svg`
+- **Testing & Quality**: Vitest (88 unit, integration & architecture boundary tests), ESLint, TypeScript strict checks, GitHub Actions CI
 - **AI & Coaching**: Google Gemini API (multimodal frame analysis & structured JSON curation)
 - **Architecture**: Clean Architecture, SOLID principles, Ports & Adapters
 

@@ -1,6 +1,7 @@
 export { DomainError, InvalidBurstError } from './errors/DomainError';
 export type { CoachingFeedback, CoachingUrgency } from './models/CoachingFeedback';
 export { CURATED_SHOT_CATEGORIES, type CuratedShotCategory } from './models/CuratedShotCategory';
+export type { CurationSessionRecord } from './models/CurationSessionRecord';
 export type { PoseCategory, PoseConnection, PoseGuide, PoseLandmark } from './models/PoseGuide';
 export { PoseGuideCatalog } from './models/PoseGuideCatalog';
 export type { CuratedShotResult, ShotCandidate } from './models/ShotCandidate';
@@ -14,6 +15,7 @@ export type { PhotoCuratorPort } from './ports/PhotoCuratorPort';
 export type { PhotoLibraryPort } from './ports/PhotoLibraryPort';
 export type { AnalyzeFrameInput, PoseCoachPort } from './ports/PoseCoachPort';
 export type { PreferencesPort } from './ports/PreferencesPort';
+export type { SessionHistoryPort } from './ports/SessionHistoryPort';
 export type { VoiceGuidancePort } from './ports/VoiceGuidancePort';
 export { BurstValidator, MAX_BURST_SHOTS, MIN_BURST_SHOTS } from './validation/BurstValidator';
 export {
@@ -23,6 +25,7 @@ export {
 } from './validation/CaptureTimerPolicy';
 export { CurationPolicy, MAX_POST_PICKS } from './validation/CurationPolicy';
 export { type BurstCurationMetrics, CurationStats } from './validation/CurationStats';
+export { MAX_SESSION_HISTORY, SessionHistoryPolicy } from './validation/SessionHistoryPolicy';
 export { type ShotComparisonPair, ShotComparisonPolicy } from './validation/ShotComparisonPolicy';
 export {
   DEFAULT_JPEG_QUALITY,

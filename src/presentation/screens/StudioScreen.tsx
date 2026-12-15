@@ -10,6 +10,8 @@ import {
   type CaptureTimerSeconds,
   CaptureTimerPolicy,
   type CoachingFeedback,
+  type CuratedShotResult,
+  type CurationSessionRecord,
   DEFAULT_SOFT_LIGHT_CONFIG,
   DEFAULT_STUDIO_PREFERENCES,
   type PoseCategory,
@@ -23,6 +25,7 @@ import {
 import { BurstCurationSheet } from '@presentation/components/BurstCurationSheet';
 import { CoachingBanner } from '@presentation/components/CoachingBanner';
 import { PoseOverlayCanvas } from '@presentation/components/PoseOverlayCanvas';
+import { SessionHistoryModal } from '@presentation/components/SessionHistoryModal';
 import { SoftLightOverlay } from '@presentation/components/SoftLightOverlay';
 import { StudioOnboardingModal } from '@presentation/components/StudioOnboardingModal';
 import {
@@ -45,6 +48,9 @@ export interface StudioScreenProps {
   readonly onHapticCue?: (kind: 'light' | 'success') => void;
   readonly initialPreferences?: StudioPreferences;
   readonly onPreferencesChange?: (preferences: StudioPreferences) => void;
+  readonly sessionHistory?: readonly CurationSessionRecord[];
+  readonly onRecordSession?: (results: readonly CuratedShotResult[]) => Promise<void>;
+  readonly onClearSessionHistory?: () => Promise<void>;
   readonly coachPollIntervalMs?: number;
   readonly onCaptureFrameRequest?: () => Promise<{ base64: string; mimeType: 'image/jpeg' | 'image/png' }>;
   readonly onCaptureBurstRequest?: (shotCount: number) => Promise<readonly ShotCandidate[]>;
@@ -81,6 +87,9 @@ export function StudioScreen({
   onHapticCue,
   initialPreferences = DEFAULT_STUDIO_PREFERENCES,
   onPreferencesChange,
+  sessionHistory = [],
+  onRecordSession,
+  onClearSessionHistory,
   coachPollIntervalMs = DEFAULT_COACH_POLL_INTERVAL_MS,
   onCaptureFrameRequest,
   onCaptureBurstRequest,
@@ -112,6 +121,7 @@ export function StudioScreen({
   const [onboardingVisible, setOnboardingVisible] = useState<boolean>(
     !initialPreferences.hasCompletedOnboarding,
   );
+  const [historyVisible, setHistoryVisible] = useState(false);
   const [countdownRemaining, setCountdownRemaining] = useState<number | null>(null);
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -320,6 +330,9 @@ export function StudioScreen({
       setBurstShotsById(map);
       setBurstSummary(summary);
       onHapticCue?.('light');
+      if (onRecordSession) {
+        void onRecordSession(summary.results);
+      }
     } catch (error) {
       setCurationError(error instanceof Error ? error.message : 'No se pudo curar la ráfaga.');
     } finally {
@@ -336,6 +349,15 @@ export function StudioScreen({
         <View style={styles.header}>
           <Text style={styles.title}>PoseLens</Text>
           <View style={styles.headerControls}>
+            <Pressable
+              onPress={() => setHistoryVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Historial de sesiones"
+              style={({ pressed }) => [styles.controlChip, pressed && styles.pressed]}
+            >
+              <Text style={styles.controlChipText}>Historial</Text>
+            </Pressable>
+
             <Pressable
               onPress={() => setOnboardingVisible(true)}
               accessibilityRole="button"
@@ -630,6 +652,17 @@ export function StudioScreen({
         onComplete={() => {
           setOnboardingVisible(false);
           setHasCompletedOnboarding(true);
+        }}
+      />
+
+      <SessionHistoryModal
+        visible={historyVisible}
+        records={sessionHistory}
+        onClose={() => setHistoryVisible(false)}
+        onClearHistory={() => {
+          if (onClearSessionHistory) {
+            void onClearSessionHistory();
+          }
         }}
       />
     </SafeAreaView>

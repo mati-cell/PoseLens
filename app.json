@@ -1,0 +1,18 @@
+{
+  "expo": {
+    "name": "PoseLens",
+    "slug": "poselens",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0D12"
+      }
+    }
+  }
+}

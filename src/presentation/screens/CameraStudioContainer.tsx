@@ -74,16 +74,22 @@ export function CameraStudioContainer({
     });
   }, [container.imageNormalizer]);
 
-  const captureBurst = useCallback(async (shotCount = FALLBACK_BURST_SHOT_COUNT): Promise<readonly ShotCandidate[]> => {
-    const camera = cameraRef.current;
-    if (!camera) {
-      throw new Error('La cámara aún no está lista.');
-    }
+  const captureBurst = useCallback(
+    async (
+      shotCount = FALLBACK_BURST_SHOT_COUNT,
+      onShotCaptured?: (current: number, total: number) => void,
+    ): Promise<readonly ShotCandidate[]> => {
+      const camera = cameraRef.current;
+      if (!camera) {
+        throw new Error('La cámara aún no está lista.');
+      }
 
-    const shots: ShotCandidate[] = [];
-    for (let idx = 0; idx < shotCount; idx += 1) {
-      const photo = await camera.takePictureAsync({ quality: 0.75, skipProcessing: true });
-      if (photo) {
+      const shots: ShotCandidate[] = [];
+      for (let idx = 0; idx < shotCount; idx += 1) {
+        const photo = await camera.takePictureAsync({ quality: 0.75, skipProcessing: true });
+        if (!photo) {
+          throw new Error(`No se pudo capturar la toma ${idx + 1}.`);
+        }
         shots.push({
           id: `toma-${idx + 1}`,
           uri: photo.uri,
@@ -91,11 +97,13 @@ export function CameraStudioContainer({
           width: photo.width,
           height: photo.height,
         });
+        onShotCaptured?.(idx + 1, shotCount);
       }
-    }
 
-    return shots;
-  }, []);
+      return shots;
+    },
+    [],
+  );
 
   const handleRecordSession = useCallback(
     async (results: readonly CuratedShotResult[]) => {

@@ -1,5 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Modal,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import {
   AdjustSoftLightUseCase,
   type CoachPoseSessionUseCase,
@@ -14,7 +24,6 @@ import {
   type CurationSessionRecord,
   DEFAULT_SOFT_LIGHT_CONFIG,
   DEFAULT_STUDIO_PREFERENCES,
-  type PoseCategory,
   type PoseGuide,
   PoseGuideCatalog,
   type ShotCandidate,
@@ -25,6 +34,7 @@ import {
 import { BurstCurationSheet } from '@presentation/components/BurstCurationSheet';
 import { CoachingBanner } from '@presentation/components/CoachingBanner';
 import { PoseOverlayCanvas } from '@presentation/components/PoseOverlayCanvas';
+import { PosePickerModal } from '@presentation/components/PosePickerModal';
 import { SessionHistoryModal } from '@presentation/components/SessionHistoryModal';
 import { SoftLightOverlay } from '@presentation/components/SoftLightOverlay';
 import { StudioOnboardingModal } from '@presentation/components/StudioOnboardingModal';
@@ -53,24 +63,14 @@ export interface StudioScreenProps {
   readonly onClearSessionHistory?: () => Promise<void>;
   readonly coachPollIntervalMs?: number;
   readonly onCaptureFrameRequest?: () => Promise<{ base64: string; mimeType: 'image/jpeg' | 'image/png' }>;
-  readonly onCaptureBurstRequest?: (shotCount: number) => Promise<readonly ShotCandidate[]>;
+  readonly onCaptureBurstRequest?: (
+    shotCount: number,
+    onShotCaptured?: (current: number, total: number) => void,
+  ) => Promise<readonly ShotCandidate[]>;
   readonly onSaveShotRequest?: (uri: string) => Promise<void>;
   readonly onDiscardShotRequest?: (uri: string) => Promise<void>;
   readonly onDiscardBatchRequest?: (uris: readonly string[]) => Promise<number>;
 }
-
-const POSE_CATEGORY_FILTERS: readonly {
-  readonly id: 'ALL' | PoseCategory;
-  readonly label: string;
-}[] = [
-  { id: 'ALL', label: 'Todas' },
-  { id: 'PORTRAIT', label: 'Retrato' },
-  { id: 'SELFIE', label: 'Selfie' },
-  { id: 'MIRROR', label: 'Espejo' },
-  { id: 'SEATED', label: 'Sentado' },
-  { id: 'SOLO', label: 'Solo' },
-  { id: 'COUPLE', label: 'Dúo' },
-];
 
 const SOFT_LIGHT_PRESETS: readonly { readonly id: SoftLightPreset; readonly label: string }[] = [
   { id: 'WARM', label: 'Cálida' },
@@ -100,12 +100,6 @@ export function StudioScreen({
   const softLightUseCase = useMemo(() => new AdjustSoftLightUseCase(), []);
   const guides = useMemo(() => PoseGuideCatalog.getAll(), []);
 
-  const [selectedCategory, setSelectedCategory] = useState<'ALL' | PoseCategory>('ALL');
-  const visibleGuides = useMemo(
-    () =>
-      selectedCategory === 'ALL' ? guides : PoseGuideCatalog.getByCategory(selectedCategory),
-    [guides, selectedCategory],
-  );
   const [activeGuide, setActiveGuide] = useState<PoseGuide | null>(guides[0] ?? null);
   const [softLight, setSoftLight] = useState<SoftLightConfig>(DEFAULT_SOFT_LIGHT_CONFIG);
   const [voiceEnabled, setVoiceEnabled] = useState(initialPreferences.voiceEnabled);
@@ -118,87 +112,35 @@ export function StudioScreen({
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean>(
     initialPreferences.hasCompletedOnboarding,
   );
+
   const [onboardingVisible, setOnboardingVisible] = useState<boolean>(
     !initialPreferences.hasCompletedOnboarding,
   );
   const [historyVisible, setHistoryVisible] = useState(false);
+  const [posePickerVisible, setPosePickerVisible] = useState(false);
+  const [curationModalVisible, setCurationModalVisible] = useState(false);
+
   const [countdownRemaining, setCountdownRemaining] = useState<number | null>(null);
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const [shutterFlashVisible, setShutterFlashVisible] = useState(false);
+  const [captureProgressText, setCaptureProgressText] = useState<string | null>(null);
 
   const [feedback, setFeedback] = useState<CoachingFeedback | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [coachError, setCoachError] = useState<string | null>(null);
   const isAnalyzingRef = useRef(false);
 
-  const handleSaveShot = async (shotId: string, uri: string): Promise<void> => {
-    try {
-      if (onSaveShotRequest) {
-        await onSaveShotRequest(uri);
-      }
-      setSavedShotIds((prev) => new Set(prev).add(shotId));
-      onHapticCue?.('success');
-    } catch (error) {
-      setCurationError(error instanceof Error ? error.message : 'No se pudo guardar la toma.');
-    }
-  };
-
-  const handleCleanDeletedShots = async (): Promise<void> => {
-    if (!burstSummary) {
-      return;
-    }
-    const deletedIds = new Set(burstSummary.deleteShots.map((s) => s.shotId));
-    const uris = burstSummary.deleteShots
-      .map((s) => burstShotsById[s.shotId]?.uri)
-      .filter((uri): uri is string => typeof uri === 'string');
-
-    try {
-      if (onDiscardBatchRequest && uris.length > 0) {
-        await onDiscardBatchRequest(uris);
-      }
-      setBurstSummary((prev) => {
-        if (!prev) {
-          return prev;
-        }
-        const remaining = prev.results.filter((item) => !deletedIds.has(item.shotId));
-        return {
-          results: remaining,
-          postShots: remaining.filter((item) => item.category === 'POST'),
-          keepShots: remaining.filter((item) => item.category === 'KEEP'),
-          deleteShots: [],
-        };
-      });
-    } catch (error) {
-      setCurationError(error instanceof Error ? error.message : 'No se pudieron limpiar las tomas.');
-    }
-  };
-
-  const handleDiscardShot = async (shotId: string, uri: string): Promise<void> => {
-    try {
-      if (onDiscardShotRequest) {
-        await onDiscardShotRequest(uri);
-      }
-      setBurstSummary((prev) => {
-        if (!prev) {
-          return prev;
-        }
-        const remaining = prev.results.filter((item) => item.shotId !== shotId);
-        return {
-          results: remaining,
-          postShots: remaining.filter((item) => item.category === 'POST'),
-          keepShots: remaining.filter((item) => item.category === 'KEEP'),
-          deleteShots: remaining.filter((item) => item.category === 'DELETE'),
-        };
-      });
-    } catch (error) {
-      setCurationError(error instanceof Error ? error.message : 'No se pudo eliminar la toma.');
-    }
-  };
-
   const [burstSummary, setBurstSummary] = useState<CurateBurstSummary | null>(null);
   const [burstShotsById, setBurstShotsById] = useState<Readonly<Record<string, ShotCandidate>>>({});
   const [savedShotIds, setSavedShotIds] = useState<Set<string>>(() => new Set());
   const [isCurating, setIsCurating] = useState(false);
   const [curationError, setCurationError] = useState<string | null>(null);
+
+  const triggerShutterFlash = useCallback(() => {
+    setShutterFlashVisible(true);
+    setTimeout(() => setShutterFlashVisible(false), 110);
+  }, []);
 
   useEffect(() => {
     onPreferencesChange?.({
@@ -297,7 +239,7 @@ export function StudioScreen({
       isAnalyzingRef.current = false;
       setIsAnalyzing(false);
     }
-  }, [activeGuide, coachUseCase, onCaptureFrameRequest, voiceEnabled]);
+  }, [activeGuide, coachUseCase, onCaptureFrameRequest, onHapticCue, voiceEnabled]);
 
   useEffect(() => {
     if (!liveCoachActive) {
@@ -315,267 +257,286 @@ export function StudioScreen({
   const handleCurateBurst = async (): Promise<void> => {
     if (!onCaptureBurstRequest) {
       setCurationError('Captura una ráfaga de 2 a 10 fotos para iniciar la curaduría.');
+      setCurationModalVisible(true);
       return;
     }
 
     setIsCurating(true);
     setCurationError(null);
+    setCaptureProgressText(`Capturando 1/${burstCount}…`);
+
     try {
-      const shots = await onCaptureBurstRequest(burstCount);
+      const shots = await onCaptureBurstRequest(burstCount, (current, total) => {
+        triggerShutterFlash();
+        onHapticCue?.('light');
+        setCaptureProgressText(
+          current < total ? `Capturando ${current + 1}/${total}…` : 'Evaluando mejores tomas…',
+        );
+      });
+
       const map: Record<string, ShotCandidate> = {};
       for (const shot of shots) {
         map[shot.id] = shot;
       }
+
+      setCaptureProgressText('Analizando ráfaga con IA…');
       const summary = await curateBurstUseCase.execute(shots);
       setBurstShotsById(map);
       setBurstSummary(summary);
-      onHapticCue?.('light');
+      setSavedShotIds(new Set());
+      setCurationModalVisible(true);
+      onHapticCue?.('success');
+
       if (onRecordSession) {
         void onRecordSession(summary.results);
       }
     } catch (error) {
       setCurationError(error instanceof Error ? error.message : 'No se pudo curar la ráfaga.');
+      setCurationModalVisible(true);
     } finally {
+      setCaptureProgressText(null);
       setIsCurating(false);
     }
   };
 
+  const handleSaveShot = async (shotId: string, uri: string): Promise<void> => {
+    try {
+      if (onSaveShotRequest) {
+        await onSaveShotRequest(uri);
+      }
+      setSavedShotIds((prev) => new Set(prev).add(shotId));
+      onHapticCue?.('success');
+    } catch (error) {
+      setCurationError(error instanceof Error ? error.message : 'No se pudo guardar la toma.');
+    }
+  };
+
+  const handleCleanDeletedShots = async (): Promise<void> => {
+    if (!burstSummary) {
+      return;
+    }
+    const deletedIds = new Set(burstSummary.deleteShots.map((s) => s.shotId));
+    const uris = burstSummary.deleteShots
+      .map((s) => burstShotsById[s.shotId]?.uri)
+      .filter((uri): uri is string => typeof uri === 'string');
+
+    try {
+      if (onDiscardBatchRequest && uris.length > 0) {
+        await onDiscardBatchRequest(uris);
+      }
+      setBurstSummary((prev) => {
+        if (!prev) {
+          return prev;
+        }
+        const remaining = prev.results.filter((item) => !deletedIds.has(item.shotId));
+        return {
+          results: remaining,
+          postShots: remaining.filter((item) => item.category === 'POST'),
+          keepShots: remaining.filter((item) => item.category === 'KEEP'),
+          deleteShots: [],
+        };
+      });
+    } catch (error) {
+      setCurationError(error instanceof Error ? error.message : 'No se pudieron limpiar las tomas.');
+    }
+  };
+
+  const handleDiscardShot = async (shotId: string, uri: string): Promise<void> => {
+    try {
+      if (onDiscardShotRequest) {
+        await onDiscardShotRequest(uri);
+      }
+      setBurstSummary((prev) => {
+        if (!prev) {
+          return prev;
+        }
+        const remaining = prev.results.filter((item) => item.shotId !== shotId);
+        return {
+          results: remaining,
+          postShots: remaining.filter((item) => item.category === 'POST'),
+          keepShots: remaining.filter((item) => item.category === 'KEEP'),
+          deleteShots: remaining.filter((item) => item.category === 'DELETE'),
+        };
+      });
+    } catch (error) {
+      setCurationError(error instanceof Error ? error.message : 'No se pudo eliminar la toma.');
+    }
+  };
+
+  const nextBurstCount = (): void => {
+    const idx = BURST_COUNT_OPTIONS.indexOf(burstCount as (typeof BURST_COUNT_OPTIONS)[number]);
+    const next = BURST_COUNT_OPTIONS[(idx + 1) % BURST_COUNT_OPTIONS.length] ?? 4;
+    setBurstCount(next);
+    onHapticCue?.('light');
+  };
+
   return (
     <SafeAreaView style={styles.screen}>
+      {/* Top Bar safely below system status bar */}
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.topBarScroll}
+        contentContainerStyle={styles.topBarContent}
       >
-        <View style={styles.header}>
-          <Text style={styles.title}>PoseLens</Text>
-          <View style={styles.headerControls}>
-            <Pressable
-              onPress={() => setHistoryVisible(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Historial de sesiones"
-              style={({ pressed }) => [styles.controlChip, pressed && styles.pressed]}
-            >
-              <Text style={styles.controlChipText}>Historial</Text>
-            </Pressable>
+        <Text style={styles.brandTitle}>PoseLens</Text>
 
-            <Pressable
-              onPress={() => setOnboardingVisible(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Guía rápida de PoseLens"
-              style={({ pressed }) => [styles.controlChip, pressed && styles.pressed]}
-            >
-              <Text style={styles.controlChipText}>Guía</Text>
-            </Pressable>
+        <Pressable
+          onPress={() => setLiveCoachActive((prev) => !prev)}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: liveCoachActive }}
+          style={({ pressed }) => [
+            styles.chip,
+            liveCoachActive && styles.chipActive,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.chipText, liveCoachActive && styles.chipTextActive]}>
+            {liveCoachActive ? 'En vivo: Sí' : 'En vivo'}
+          </Text>
+        </Pressable>
 
-            <Pressable
-              onPress={() => {
-                setTimerSeconds((prev) => CaptureTimerPolicy.nextOption(prev));
-                onHapticCue?.('light');
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={`Temporizador de disparo: ${timerSeconds} segundos`}
-              style={({ pressed }) => [
-                styles.controlChip,
-                timerSeconds > 0 && styles.controlChipActive,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text
-                style={[styles.controlChipText, timerSeconds > 0 && styles.controlChipTextActive]}
-              >
-                {timerSeconds > 0 ? `${timerSeconds}s` : 'Timer'}
-              </Text>
-            </Pressable>
+        <Pressable
+          onPress={() => updateSoftLight((prev) => softLightUseCase.toggle(prev))}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: softLight.enabled }}
+          style={({ pressed }) => [
+            styles.chip,
+            softLight.enabled && styles.chipActive,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.chipText, softLight.enabled && styles.chipTextActive]}>
+            {softLight.enabled ? 'Luz: Sí' : 'Luz suave'}
+          </Text>
+        </Pressable>
 
-            <Pressable
-              onPress={() => setShowGrid((prev) => !prev)}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: showGrid }}
-              accessibilityLabel="Cuadrícula de tercios"
-              style={({ pressed }) => [
-                styles.controlChip,
-                showGrid && styles.controlChipActive,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={[styles.controlChipText, showGrid && styles.controlChipTextActive]}>
-                {showGrid ? 'Rejilla: Sí' : 'Rejilla'}
-              </Text>
-            </Pressable>
+        <Pressable
+          onPress={() => {
+            setTimerSeconds((prev) => CaptureTimerPolicy.nextOption(prev));
+            onHapticCue?.('light');
+          }}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.chip,
+            timerSeconds > 0 && styles.chipActive,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.chipText, timerSeconds > 0 && styles.chipTextActive]}>
+            {timerSeconds > 0 ? `${timerSeconds}s` : 'Timer'}
+          </Text>
+        </Pressable>
 
-            <Pressable
-              onPress={() => setLiveCoachActive((prev) => !prev)}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: liveCoachActive }}
-              accessibilityLabel="Coach automático en vivo"
-              style={({ pressed }) => [
-                styles.controlChip,
-                liveCoachActive && styles.controlChipActive,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text
-                style={[styles.controlChipText, liveCoachActive && styles.controlChipTextActive]}
-              >
-                {liveCoachActive ? 'En vivo: Sí' : 'En vivo'}
-              </Text>
-            </Pressable>
+        <Pressable
+          onPress={() => setShowGrid((prev) => !prev)}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: showGrid }}
+          style={({ pressed }) => [
+            styles.chip,
+            showGrid && styles.chipActive,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.chipText, showGrid && styles.chipTextActive]}>Rejilla</Text>
+        </Pressable>
 
-            <Pressable
-              onPress={() => updateSoftLight((prev) => softLightUseCase.toggle(prev))}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: softLight.enabled }}
-              accessibilityLabel="Luz suave en pantalla"
-              style={({ pressed }) => [
-                styles.controlChip,
-                softLight.enabled && styles.controlChipActive,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text
-                style={[styles.controlChipText, softLight.enabled && styles.controlChipTextActive]}
-              >
-                {softLight.enabled ? 'Luz suave: Activa' : 'Luz suave'}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
+        <Pressable
+          onPress={() => setHistoryVisible(true)}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+        >
+          <Text style={styles.chipText}>Historial</Text>
+        </Pressable>
 
-        <View style={styles.viewfinder}>
-          {renderViewfinder ? renderViewfinder() : null}
-          <PoseOverlayCanvas guide={activeGuide} showGrid={showGrid} />
-          <SoftLightOverlay config={softLight} />
-          {countdownRemaining !== null ? (
-            <Pressable
-              onPress={cancelCountdown}
-              accessibilityRole="button"
-              accessibilityLabel="Cancelar temporizador"
-              accessibilityLiveRegion="assertive"
-              style={styles.countdownOverlay}
-            >
-              <Text style={styles.countdownNumber}>{countdownRemaining}</Text>
-              <Text style={styles.countdownHint}>Toca para cancelar</Text>
-            </Pressable>
-          ) : null}
-        </View>
+        <Pressable
+          onPress={() => setOnboardingVisible(true)}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+        >
+          <Text style={styles.chipText}>Guía</Text>
+        </Pressable>
+      </ScrollView>
 
-        {softLight.enabled ? (
-          <View style={styles.softLightPanel}>
-            <View style={styles.presetRow}>
-              {SOFT_LIGHT_PRESETS.map((preset) => {
-                const selected = softLight.preset === preset.id;
-                return (
-                  <Pressable
-                    key={preset.id}
-                    onPress={() =>
-                      updateSoftLight((prev) => softLightUseCase.applyPreset(prev, preset.id))
-                    }
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    style={({ pressed }) => [
-                      styles.presetButton,
-                      selected && styles.presetButtonActive,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={[styles.presetText, selected && styles.presetTextActive]}>
-                      {preset.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+      {/* Primary Camera-First Viewfinder */}
+      <View style={styles.viewfinder}>
+        {renderViewfinder ? renderViewfinder() : null}
+        <PoseOverlayCanvas guide={activeGuide} showGrid={showGrid} />
+        <SoftLightOverlay config={softLight} />
 
-            <View style={styles.intensityRow}>
-              <Text style={styles.intensityLabel}>Intensidad de luz</Text>
-              <View style={styles.intensityControls}>
-                <Pressable
-                  onPress={() =>
-                    updateSoftLight((prev) =>
-                      softLightUseCase.setIntensity(prev, prev.intensity - INTENSITY_STEP),
-                    )
-                  }
-                  accessibilityRole="button"
-                  accessibilityLabel="Disminuir intensidad"
-                  style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}
-                >
-                  <Text style={styles.stepButtonText}>−</Text>
-                </Pressable>
-                <Text style={styles.intensityValue}>{Math.round(softLight.intensity * 100)}%</Text>
-                <Pressable
-                  onPress={() =>
-                    updateSoftLight((prev) =>
-                      softLightUseCase.setIntensity(prev, prev.intensity + INTENSITY_STEP),
-                    )
-                  }
-                  accessibilityRole="button"
-                  accessibilityLabel="Aumentar intensidad"
-                  style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}
-                >
-                  <Text style={styles.stepButtonText}>+</Text>
-                </Pressable>
-              </View>
-            </View>
+        {shutterFlashVisible ? <View pointerEvents="none" style={styles.shutterFlash} /> : null}
+
+        {captureProgressText ? (
+          <View style={styles.progressBadge}>
+            <Text style={styles.progressText}>{captureProgressText}</Text>
           </View>
         ) : null}
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryRow}
-        >
-          {POSE_CATEGORY_FILTERS.map((cat) => {
-            const selected = selectedCategory === cat.id;
-            return (
-              <Pressable
-                key={cat.id}
-                onPress={() => {
-                  setSelectedCategory(cat.id);
-                  const nextGuides =
-                    cat.id === 'ALL' ? guides : PoseGuideCatalog.getByCategory(cat.id);
-                  if (activeGuide && !nextGuides.some((g) => g.id === activeGuide.id)) {
-                    setActiveGuide(nextGuides[0] ?? null);
-                  }
-                }}
-                accessibilityRole="tab"
-                accessibilityState={{ selected }}
-                style={({ pressed }) => [
-                  styles.categoryTab,
-                  selected && styles.categoryTabActive,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={[styles.categoryTabText, selected && styles.categoryTabTextActive]}>
-                  {cat.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        {countdownRemaining !== null ? (
+          <Pressable
+            onPress={cancelCountdown}
+            accessibilityRole="button"
+            accessibilityLabel="Cancelar temporizador"
+            accessibilityLiveRegion="assertive"
+            style={styles.countdownOverlay}
+          >
+            <Text style={styles.countdownNumber}>{countdownRemaining}</Text>
+            <Text style={styles.countdownHint}>Toca para cancelar</Text>
+          </Pressable>
+        ) : null}
+      </View>
 
-        <View style={styles.guideRow}>
-          {visibleGuides.map((guide) => {
-            const selected = activeGuide?.id === guide.id;
+      {/* Compact Soft Light Controls (only when enabled) */}
+      {softLight.enabled ? (
+        <View style={styles.softLightStrip}>
+          {SOFT_LIGHT_PRESETS.map((preset) => {
+            const selected = softLight.preset === preset.id;
             return (
               <Pressable
-                key={guide.id}
-                onPress={() => setActiveGuide(selected ? null : guide)}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
+                key={preset.id}
+                onPress={() =>
+                  updateSoftLight((prev) => softLightUseCase.applyPreset(prev, preset.id))
+                }
                 style={({ pressed }) => [
-                  styles.guideButton,
-                  selected && styles.guideButtonActive,
+                  styles.presetChip,
+                  selected && styles.presetChipActive,
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={[styles.guideText, selected && styles.guideTextActive]}>
-                  {guide.title}
+                <Text style={[styles.presetText, selected && styles.presetTextActive]}>
+                  {preset.label}
                 </Text>
               </Pressable>
             );
           })}
+          <Pressable
+            onPress={() =>
+              updateSoftLight((prev) =>
+                softLightUseCase.setIntensity(prev, prev.intensity - INTENSITY_STEP),
+              )
+            }
+            accessibilityLabel="Disminuir brillo"
+            style={({ pressed }) => [styles.stepBtn, pressed && styles.pressed]}
+          >
+            <Text style={styles.stepBtnText}>−</Text>
+          </Pressable>
+          <Text style={styles.intensityValue}>{Math.round(softLight.intensity * 100)}%</Text>
+          <Pressable
+            onPress={() =>
+              updateSoftLight((prev) =>
+                softLightUseCase.setIntensity(prev, prev.intensity + INTENSITY_STEP),
+              )
+            }
+            accessibilityLabel="Aumentar brillo"
+            style={({ pressed }) => [styles.stepBtn, pressed && styles.pressed]}
+          >
+            <Text style={styles.stepBtnText}>+</Text>
+          </Pressable>
         </View>
+      ) : null}
 
+      {/* Compact Coaching Cue */}
+      <View style={styles.bottomDeck}>
         <CoachingBanner
           feedback={feedback}
           isAnalyzing={isAnalyzing}
@@ -584,68 +545,108 @@ export function StudioScreen({
           onToggleVoice={() => setVoiceEnabled((prev) => !prev)}
         />
 
-        <View style={styles.burstConfigRow}>
-          <Text style={styles.intensityLabel}>Tomas por ráfaga</Text>
-          <View style={styles.burstCountGroup}>
-            {BURST_COUNT_OPTIONS.map((count) => {
-              const selected = burstCount === count;
-              return (
-                <Pressable
-                  key={count}
-                  onPress={() => setBurstCount(count)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={`${count} tomas por ráfaga`}
-                  style={({ pressed }) => [
-                    styles.burstCountChip,
-                    selected && styles.burstCountChipActive,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.burstCountText,
-                      selected && styles.burstCountTextActive,
-                    ]}
-                  >
-                    {count}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        <View style={styles.actionRow}>
+        {/* Clean Shutter & Pose Controls */}
+        <View style={styles.shutterDeck}>
           <Pressable
-            onPress={() => void handleAnalyzeFrame()}
+            onPress={() => setPosePickerVisible(true)}
             accessibilityRole="button"
-            style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.poseButton, pressed && styles.pressed]}
           >
-            <Text style={styles.primaryButtonText}>Analizar pose</Text>
+            <Text style={styles.poseButtonLabel} numberOfLines={1}>
+              {activeGuide ? activeGuide.title : 'Sin guía'}
+            </Text>
           </Pressable>
 
           <Pressable
             onPress={() => runWithCountdown(handleCurateBurst)}
+            disabled={isCurating}
             accessibilityRole="button"
-            style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+            accessibilityLabel={`Capturar ráfaga de ${burstCount} fotos`}
+            style={({ pressed }) => [
+              styles.shutterButton,
+              isCurating && styles.shutterButtonBusy,
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={styles.secondaryButtonText}>Curar ráfaga</Text>
+            <View style={styles.shutterInner}>
+              <Text style={styles.shutterLabel}>{isCurating ? '…' : `${burstCount}×`}</Text>
+            </View>
           </Pressable>
-        </View>
 
-        <BurstCurationSheet
-          summary={burstSummary}
-          shotsById={burstShotsById}
-          savedShotIds={savedShotIds}
-          isCurating={isCurating}
-          errorMessage={curationError}
-          onRetry={() => void handleCurateBurst()}
-          onSaveShot={(shotId, uri) => void handleSaveShot(shotId, uri)}
-          onDiscardShot={(shotId, uri) => void handleDiscardShot(shotId, uri)}
-          onCleanDeletedShots={() => void handleCleanDeletedShots()}
-        />
-      </ScrollView>
+          <View style={styles.rightDeckActions}>
+            <Pressable
+              onPress={nextBurstCount}
+              accessibilityRole="button"
+              accessibilityLabel="Cambiar cantidad de fotos por ráfaga"
+              style={({ pressed }) => [styles.smallActionBtn, pressed && styles.pressed]}
+            >
+              <Text style={styles.smallActionText}>{burstCount} fotos</Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => void handleAnalyzeFrame()}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.smallActionBtn, pressed && styles.pressed]}
+            >
+              <Text style={styles.smallActionText}>Analizar</Text>
+            </Pressable>
+
+            {burstSummary ? (
+              <Pressable
+                onPress={() => setCurationModalVisible(true)}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.resultsChip, pressed && styles.pressed]}
+              >
+                <Text style={styles.resultsChipText}>Ver fotos</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      </View>
+
+      {/* Modals */}
+      <PosePickerModal
+        visible={posePickerVisible}
+        activeGuide={activeGuide}
+        onSelectGuide={setActiveGuide}
+        onClose={() => setPosePickerVisible(false)}
+      />
+
+      <Modal
+        visible={curationModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setCurationModalVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.resultsSheet}>
+            <View style={styles.resultsHeader}>
+              <Text style={styles.resultsTitle}>Resultados de ráfaga</Text>
+              <Pressable
+                onPress={() => setCurationModalVisible(false)}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.closeResultsBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.closeResultsText}>Cerrar</Text>
+              </Pressable>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <BurstCurationSheet
+                summary={burstSummary}
+                shotsById={burstShotsById}
+                savedShotIds={savedShotIds}
+                isCurating={isCurating}
+                errorMessage={curationError}
+                onRetry={() => void handleCurateBurst()}
+                onSaveShot={(shotId, uri) => void handleSaveShot(shotId, uri)}
+                onDiscardShot={(shotId, uri) => void handleDiscardShot(shotId, uri)}
+                onCleanDeletedShots={() => void handleCleanDeletedShots()}
+              />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
 
       <StudioOnboardingModal
         visible={onboardingVisible}
@@ -669,37 +670,77 @@ export function StudioScreen({
   );
 }
 
+const ANDROID_TOP_INSET =
+  Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) + spacing.sm : spacing.sm;
+
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
+    paddingTop: ANDROID_TOP_INSET,
   },
-  scrollContent: {
-    padding: spacing.lg,
-    gap: spacing.md,
+  topBarScroll: {
+    flexGrow: 0,
+    maxHeight: 54,
   },
-  header: {
-    flexDirection: 'row',
+  topBarContent: {
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    gap: spacing.xs,
   },
-  headerControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
+  brandTitle: {
+    ...typography.section,
+    color: colors.textPrimary,
+    marginRight: spacing.xs,
   },
-  title: {
-    ...typography.title,
+  chip: {
+    minHeight: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surface,
+    justifyContent: 'center',
+  },
+  chipActive: {
+    borderColor: colors.accent,
+    backgroundColor: colors.accent,
+  },
+  chipText: {
+    ...typography.caption,
     color: colors.textPrimary,
   },
+  chipTextActive: {
+    color: colors.textOnAccent,
+  },
   viewfinder: {
-    height: 300,
+    flex: 1,
+    marginHorizontal: spacing.sm,
+    marginTop: spacing.xs,
     borderRadius: radii.lg,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.borderSubtle,
     overflow: 'hidden',
+  },
+  shutterFlash: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(255, 255, 255, 0.72)',
+  },
+  progressBadge: {
+    position: 'absolute',
+    top: spacing.md,
+    left: spacing.md,
+    backgroundColor: 'rgba(11, 13, 18, 0.84)',
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  progressText: {
+    ...typography.caption,
+    color: colors.accent,
   },
   countdownOverlay: {
     ...StyleSheet.absoluteFillObject,
@@ -719,34 +760,14 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.textPrimary,
   },
-  controlChip: {
-    minHeight: MIN_TOUCH_TARGET_DP,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.surface,
-    justifyContent: 'center',
-  },
-  controlChipActive: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accent,
-  },
-  controlChipText: {
-    ...typography.caption,
-    color: colors.textPrimary,
-  },
-  controlChipTextActive: {
-    color: colors.textOnAccent,
-  },
-  softLightPanel: {
-    gap: spacing.sm,
-  },
-  presetRow: {
+  softLightStrip: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    alignItems: 'center',
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.xs,
+    gap: spacing.xs,
   },
-  presetButton: {
+  presetChip: {
     flex: 1,
     minHeight: MIN_TOUCH_TARGET_DP,
     borderRadius: radii.sm,
@@ -756,7 +777,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  presetButtonActive: {
+  presetChipActive: {
     borderColor: colors.accent,
     backgroundColor: colors.surfaceElevated,
   },
@@ -767,27 +788,7 @@ const styles = StyleSheet.create({
   presetTextActive: {
     color: colors.accent,
   },
-  intensityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  intensityLabel: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-  intensityControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  stepButton: {
+  stepBtn: {
     minWidth: MIN_TOUCH_TARGET_DP,
     minHeight: MIN_TOUCH_TARGET_DP,
     borderRadius: radii.sm,
@@ -797,131 +798,132 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepButtonText: {
+  stepBtnText: {
     ...typography.section,
     color: colors.textPrimary,
   },
   intensityValue: {
     ...typography.monoMetric,
     color: colors.textPrimary,
-    minWidth: 44,
+    minWidth: 38,
     textAlign: 'center',
   },
-  categoryRow: {
-    flexDirection: 'row',
-    gap: spacing.xs,
-  },
-  categoryTab: {
-    minHeight: MIN_TOUCH_TARGET_DP,
+  bottomDeck: {
     paddingHorizontal: spacing.md,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  categoryTabActive: {
-    borderColor: colors.accent,
-    backgroundColor: colors.surfaceElevated,
-  },
-  categoryTabText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-  categoryTabTextActive: {
-    color: colors.accent,
-  },
-  guideRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
     gap: spacing.sm,
   },
-  guideButton: {
-    minHeight: MIN_TOUCH_TARGET_DP,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.surface,
-    justifyContent: 'center',
-  },
-  guideButtonActive: {
-    borderColor: colors.accent,
-    backgroundColor: colors.surfaceElevated,
-  },
-  guideText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-  guideTextActive: {
-    color: colors.textPrimary,
-  },
-  burstConfigRow: {
+  shutterDeck: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.surface,
+    gap: spacing.sm,
+  },
+  poseButton: {
+    flex: 1,
+    minHeight: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.borderSubtle,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
+    backgroundColor: colors.surface,
+    justifyContent: 'center',
   },
-  burstCountGroup: {
+  poseButtonLabel: {
+    ...typography.caption,
+    color: colors.textPrimary,
+  },
+  shutterButton: {
+    width: 68,
+    height: 68,
+    borderRadius: radii.pill,
+    borderWidth: 3,
+    borderColor: colors.accent,
+    padding: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shutterButtonBusy: {
+    opacity: 0.6,
+  },
+  shutterInner: {
+    width: '100%',
+    height: '100%',
+    borderRadius: radii.pill,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shutterLabel: {
+    ...typography.monoMetric,
+    color: colors.textOnAccent,
+  },
+  rightDeckActions: {
+    flex: 1,
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
     gap: spacing.xs,
   },
-  burstCountChip: {
-    minWidth: MIN_TOUCH_TARGET_DP,
+  smallActionBtn: {
     minHeight: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.sm,
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.borderSubtle,
     backgroundColor: colors.surfaceElevated,
-    alignItems: 'center',
     justifyContent: 'center',
   },
-  burstCountChipActive: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accent,
-  },
-  burstCountText: {
-    ...typography.monoMetric,
+  smallActionText: {
+    ...typography.caption,
     color: colors.textPrimary,
   },
-  burstCountTextActive: {
-    color: colors.textOnAccent,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
-  primaryButton: {
-    flex: 1,
+  resultsChip: {
     minHeight: MIN_TOUCH_TARGET_DP,
-    borderRadius: radii.md,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
+    paddingHorizontal: spacing.sm,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.success,
+    backgroundColor: colors.surface,
     justifyContent: 'center',
   },
-  primaryButtonText: {
-    ...typography.section,
-    color: colors.textOnAccent,
+  resultsChipText: {
+    ...typography.caption,
+    color: colors.success,
   },
-  secondaryButton: {
+  modalBackdrop: {
     flex: 1,
-    minHeight: MIN_TOUCH_TARGET_DP,
-    borderRadius: radii.md,
+    backgroundColor: 'rgba(11, 13, 18, 0.84)',
+    padding: spacing.md,
+    justifyContent: 'flex-end',
+  },
+  resultsSheet: {
+    maxHeight: '85%',
+    backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.borderSubtle,
-    backgroundColor: colors.surfaceElevated,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  resultsHeader: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  resultsTitle: {
+    ...typography.title,
+    color: colors.textPrimary,
+  },
+  closeResultsBtn: {
+    minHeight: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.md,
     justifyContent: 'center',
   },
-  secondaryButtonText: {
-    ...typography.section,
-    color: colors.textPrimary,
+  closeResultsText: {
+    ...typography.caption,
+    color: colors.accent,
   },
   pressed: {
     opacity: 0.85,

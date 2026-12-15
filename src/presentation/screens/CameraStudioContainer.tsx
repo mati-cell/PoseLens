@@ -1,7 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions, type CameraType } from 'expo-camera';
-import type { ShotCandidate, SoftLightConfig, StudioPreferences } from '@domain/index';
+import type {
+  CuratedShotResult,
+  CurationSessionRecord,
+  ShotCandidate,
+  SoftLightConfig,
+  StudioPreferences,
+} from '@domain/index';
 import type { PoseLensContainer } from '@infrastructure/index';
 import { StudioScreen } from '@presentation/screens/StudioScreen';
 import {
@@ -24,19 +30,24 @@ export function CameraStudioContainer({
   const [permission, requestPermission] = useCameraPermissions();
   const [facing, setFacing] = useState<CameraType>('front');
   const [initialPreferences, setInitialPreferences] = useState<StudioPreferences | null>(null);
+  const [sessionHistory, setSessionHistory] = useState<readonly CurationSessionRecord[]>([]);
   const cameraRef = useRef<CameraView | null>(null);
 
   useEffect(() => {
     let mounted = true;
-    void container.preferencesUseCase.loadPreferences().then((prefs) => {
+    void Promise.all([
+      container.preferencesUseCase.loadPreferences(),
+      container.sessionHistoryUseCase.loadHistory(),
+    ]).then(([prefs, history]) => {
       if (mounted) {
         setInitialPreferences(prefs);
+        setSessionHistory(history);
       }
     });
     return () => {
       mounted = false;
     };
-  }, [container.preferencesUseCase]);
+  }, [container.preferencesUseCase, container.sessionHistoryUseCase]);
 
   const handlePreferencesChange = useCallback(
     (prefs: StudioPreferences) => {
@@ -85,6 +96,19 @@ export function CameraStudioContainer({
 
     return shots;
   }, []);
+
+  const handleRecordSession = useCallback(
+    async (results: readonly CuratedShotResult[]) => {
+      const updated = await container.sessionHistoryUseCase.recordSession(results);
+      setSessionHistory(updated);
+    },
+    [container.sessionHistoryUseCase],
+  );
+
+  const handleClearHistory = useCallback(async () => {
+    await container.sessionHistoryUseCase.clearHistory();
+    setSessionHistory([]);
+  }, [container.sessionHistoryUseCase]);
 
   const handleSoftLightChange = useCallback(
     (config: SoftLightConfig) => {
@@ -159,6 +183,9 @@ export function CameraStudioContainer({
       onHapticCue={handleHapticCue}
       initialPreferences={initialPreferences}
       onPreferencesChange={handlePreferencesChange}
+      sessionHistory={sessionHistory}
+      onRecordSession={handleRecordSession}
+      onClearSessionHistory={handleClearHistory}
       onCaptureFrameRequest={captureNormalizedFrame}
       onCaptureBurstRequest={captureBurst}
       onSaveShotRequest={(uri) => container.manageShotUseCase.saveShot(uri)}

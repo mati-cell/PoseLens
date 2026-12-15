@@ -43,6 +43,11 @@ export {
   type PreferencesStorageDriver,
 } from './storage/ExpoPreferencesAdapter';
 export {
+  createExpoSessionHistoryStorageDriver,
+  ExpoSessionHistoryAdapter,
+  type SessionHistoryStorageDriver,
+} from './storage/ExpoSessionHistoryAdapter';
+export {
   createExpoSpeechDriver,
   ExpoVoiceGuidanceAdapter,
   type SpeechDriver,

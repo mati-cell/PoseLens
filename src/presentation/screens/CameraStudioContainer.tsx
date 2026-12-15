@@ -1,7 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions, type CameraType } from 'expo-camera';
-import type { ShotCandidate } from '@domain/index';
+import type { ShotCandidate, SoftLightConfig } from '@domain/index';
 import type { PoseLensContainer } from '@infrastructure/index';
 import { StudioScreen } from '@presentation/screens/StudioScreen';
 import {
@@ -66,6 +66,32 @@ export function CameraStudioContainer({
     return shots;
   }, []);
 
+  const handleSoftLightChange = useCallback(
+    (config: SoftLightConfig) => {
+      void container.brightnessAdapter.syncWithConfig(config);
+    },
+    [container.brightnessAdapter],
+  );
+
+  const renderViewfinder = useCallback(
+    () => (
+      <View style={StyleSheet.absoluteFillObject}>
+        <CameraView ref={cameraRef} style={StyleSheet.absoluteFillObject} facing={facing} />
+        <Pressable
+          onPress={() => setFacing((prev) => (prev === 'front' ? 'back' : 'front'))}
+          accessibilityRole="button"
+          accessibilityLabel="Cambiar cámara frontal o trasera"
+          style={({ pressed }) => [styles.flipButton, pressed && styles.pressed]}
+        >
+          <Text style={styles.flipText}>
+            {facing === 'front' ? 'Frontal' : 'Trasera'}
+          </Text>
+        </Pressable>
+      </View>
+    ),
+    [facing],
+  );
+
   if (!permission) {
     return (
       <SafeAreaView style={styles.centeredScreen}>
@@ -94,51 +120,27 @@ export function CameraStudioContainer({
   }
 
   return (
-    <View style={styles.root}>
-      <CameraView ref={cameraRef} style={styles.hiddenCameraMount} facing={facing} />
-      <View style={styles.flipBar}>
-        <Pressable
-          onPress={() => setFacing((prev) => (prev === 'front' ? 'back' : 'front'))}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.flipButton, pressed && styles.pressed]}
-        >
-          <Text style={styles.flipText}>
-            {facing === 'front' ? 'Cámara frontal' : 'Cámara trasera'}
-          </Text>
-        </Pressable>
-      </View>
-      <StudioScreen
-        coachUseCase={container.coachUseCase}
-        curateBurstUseCase={container.curateBurstUseCase}
-        onCaptureFrameRequest={captureNormalizedFrame}
-        onCaptureBurstRequest={captureBurst}
-      />
-    </View>
+    <StudioScreen
+      coachUseCase={container.coachUseCase}
+      curateBurstUseCase={container.curateBurstUseCase}
+      renderViewfinder={renderViewfinder}
+      onSoftLightChange={handleSoftLightChange}
+      onCaptureFrameRequest={captureNormalizedFrame}
+      onCaptureBurstRequest={captureBurst}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  hiddenCameraMount: {
-    position: 'absolute',
-    width: 1,
-    height: 1,
-    opacity: 0,
-  },
-  flipBar: {
-    position: 'absolute',
-    top: spacing.xxl,
-    right: spacing.lg,
-    zIndex: 10,
-  },
   flipButton: {
+    position: 'absolute',
+    top: spacing.sm,
+    right: spacing.sm,
+    zIndex: 10,
     minHeight: MIN_TOUCH_TARGET_DP,
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
-    backgroundColor: colors.surfaceElevated,
+    backgroundColor: 'rgba(11, 13, 18, 0.78)',
     borderWidth: 1,
     borderColor: colors.borderSubtle,
     justifyContent: 'center',

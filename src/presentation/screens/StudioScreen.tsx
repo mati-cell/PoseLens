@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   AdjustSoftLightUseCase,
   type CoachPoseSessionUseCase,
@@ -27,9 +27,15 @@ import {
   typography,
 } from '@presentation/theme/tokens';
 
+const DEFAULT_COACH_POLL_INTERVAL_MS = 1800;
+const INTENSITY_STEP = 0.15;
+
 export interface StudioScreenProps {
   readonly coachUseCase: CoachPoseSessionUseCase;
   readonly curateBurstUseCase: CurateBurstUseCase;
+  readonly renderViewfinder?: () => React.ReactNode;
+  readonly onSoftLightChange?: (config: SoftLightConfig) => void;
+  readonly coachPollIntervalMs?: number;
   readonly onCaptureFrameRequest?: () => Promise<{ base64: string; mimeType: 'image/jpeg' | 'image/png' }>;
   readonly onCaptureBurstRequest?: () => Promise<readonly ShotCandidate[]>;
 }
@@ -44,6 +50,9 @@ const SOFT_LIGHT_PRESETS: readonly { readonly id: SoftLightPreset; readonly labe
 export function StudioScreen({
   coachUseCase,
   curateBurstUseCase,
+  renderViewfinder,
+  onSoftLightChange,
+  coachPollIntervalMs = DEFAULT_COACH_POLL_INTERVAL_MS,
   onCaptureFrameRequest,
   onCaptureBurstRequest,
 }: StudioScreenProps): React.JSX.Element {
@@ -53,21 +62,40 @@ export function StudioScreen({
   const [activeGuide, setActiveGuide] = useState<PoseGuide | null>(guides[0] ?? null);
   const [softLight, setSoftLight] = useState<SoftLightConfig>(DEFAULT_SOFT_LIGHT_CONFIG);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [liveCoachActive, setLiveCoachActive] = useState(false);
 
   const [feedback, setFeedback] = useState<CoachingFeedback | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [coachError, setCoachError] = useState<string | null>(null);
+  const isAnalyzingRef = useRef(false);
 
   const [burstSummary, setBurstSummary] = useState<CurateBurstSummary | null>(null);
   const [isCurating, setIsCurating] = useState(false);
   const [curationError, setCurationError] = useState<string | null>(null);
 
-  const handleAnalyzeFrame = async (): Promise<void> => {
+  const updateSoftLight = useCallback(
+    (updater: (prev: SoftLightConfig) => SoftLightConfig) => {
+      setSoftLight((prev) => {
+        const next = updater(prev);
+        onSoftLightChange?.(next);
+        return next;
+      });
+    },
+    [onSoftLightChange],
+  );
+
+  const handleAnalyzeFrame = useCallback(async (): Promise<void> => {
     if (!onCaptureFrameRequest) {
       setCoachError('Conecta la cámara para analizar el encuadre en vivo.');
+      setLiveCoachActive(false);
       return;
     }
 
+    if (isAnalyzingRef.current) {
+      return;
+    }
+
+    isAnalyzingRef.current = true;
     setIsAnalyzing(true);
     setCoachError(null);
     try {
@@ -91,9 +119,23 @@ export function StudioScreen({
     } catch (error) {
       setCoachError(error instanceof Error ? error.message : 'No se pudo analizar la toma.');
     } finally {
+      isAnalyzingRef.current = false;
       setIsAnalyzing(false);
     }
-  };
+  }, [activeGuide, coachUseCase, onCaptureFrameRequest, voiceEnabled]);
+
+  useEffect(() => {
+    if (!liveCoachActive) {
+      return;
+    }
+
+    void handleAnalyzeFrame();
+    const timer = setInterval(() => {
+      void handleAnalyzeFrame();
+    }, coachPollIntervalMs);
+
+    return () => clearInterval(timer);
+  }, [coachPollIntervalMs, handleAnalyzeFrame, liveCoachActive]);
 
   const handleCurateBurst = async (): Promise<void> => {
     if (!onCaptureBurstRequest) {
@@ -116,112 +158,173 @@ export function StudioScreen({
 
   return (
     <SafeAreaView style={styles.screen}>
-      <View style={styles.header}>
-        <Text style={styles.title}>PoseLens</Text>
-        <Pressable
-          onPress={() => setSoftLight((prev) => softLightUseCase.toggle(prev))}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: softLight.enabled }}
-          accessibilityLabel="Luz suave en pantalla"
-          style={({ pressed }) => [
-            styles.controlChip,
-            softLight.enabled && styles.controlChipActive,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text
-            style={[styles.controlChipText, softLight.enabled && styles.controlChipTextActive]}
-          >
-            {softLight.enabled ? 'Luz suave: Activa' : 'Luz suave'}
-          </Text>
-        </Pressable>
-      </View>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.header}>
+          <Text style={styles.title}>PoseLens</Text>
+          <View style={styles.headerControls}>
+            <Pressable
+              onPress={() => setLiveCoachActive((prev) => !prev)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: liveCoachActive }}
+              accessibilityLabel="Coach automático en vivo"
+              style={({ pressed }) => [
+                styles.controlChip,
+                liveCoachActive && styles.controlChipActive,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text
+                style={[styles.controlChipText, liveCoachActive && styles.controlChipTextActive]}
+              >
+                {liveCoachActive ? 'En vivo: Sí' : 'En vivo'}
+              </Text>
+            </Pressable>
 
-      <View style={styles.viewfinder}>
-        <PoseOverlayCanvas guide={activeGuide} />
-        <SoftLightOverlay config={softLight} />
-      </View>
+            <Pressable
+              onPress={() => updateSoftLight((prev) => softLightUseCase.toggle(prev))}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: softLight.enabled }}
+              accessibilityLabel="Luz suave en pantalla"
+              style={({ pressed }) => [
+                styles.controlChip,
+                softLight.enabled && styles.controlChipActive,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text
+                style={[styles.controlChipText, softLight.enabled && styles.controlChipTextActive]}
+              >
+                {softLight.enabled ? 'Luz suave: Activa' : 'Luz suave'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
 
-      {softLight.enabled ? (
-        <View style={styles.presetRow}>
-          {SOFT_LIGHT_PRESETS.map((preset) => {
-            const selected = softLight.preset === preset.id;
+        <View style={styles.viewfinder}>
+          {renderViewfinder ? renderViewfinder() : null}
+          <PoseOverlayCanvas guide={activeGuide} />
+          <SoftLightOverlay config={softLight} />
+        </View>
+
+        {softLight.enabled ? (
+          <View style={styles.softLightPanel}>
+            <View style={styles.presetRow}>
+              {SOFT_LIGHT_PRESETS.map((preset) => {
+                const selected = softLight.preset === preset.id;
+                return (
+                  <Pressable
+                    key={preset.id}
+                    onPress={() =>
+                      updateSoftLight((prev) => softLightUseCase.applyPreset(prev, preset.id))
+                    }
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    style={({ pressed }) => [
+                      styles.presetButton,
+                      selected && styles.presetButtonActive,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={[styles.presetText, selected && styles.presetTextActive]}>
+                      {preset.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.intensityRow}>
+              <Text style={styles.intensityLabel}>Intensidad de luz</Text>
+              <View style={styles.intensityControls}>
+                <Pressable
+                  onPress={() =>
+                    updateSoftLight((prev) =>
+                      softLightUseCase.setIntensity(prev, prev.intensity - INTENSITY_STEP),
+                    )
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel="Disminuir intensidad"
+                  style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.stepButtonText}>−</Text>
+                </Pressable>
+                <Text style={styles.intensityValue}>{Math.round(softLight.intensity * 100)}%</Text>
+                <Pressable
+                  onPress={() =>
+                    updateSoftLight((prev) =>
+                      softLightUseCase.setIntensity(prev, prev.intensity + INTENSITY_STEP),
+                    )
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel="Aumentar intensidad"
+                  style={({ pressed }) => [styles.stepButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.stepButtonText}>+</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        ) : null}
+
+        <View style={styles.guideRow}>
+          {guides.map((guide) => {
+            const selected = activeGuide?.id === guide.id;
             return (
               <Pressable
-                key={preset.id}
-                onPress={() => setSoftLight((prev) => softLightUseCase.applyPreset(prev, preset.id))}
+                key={guide.id}
+                onPress={() => setActiveGuide(selected ? null : guide)}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
                 style={({ pressed }) => [
-                  styles.presetButton,
-                  selected && styles.presetButtonActive,
+                  styles.guideButton,
+                  selected && styles.guideButtonActive,
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={[styles.presetText, selected && styles.presetTextActive]}>
-                  {preset.label}
+                <Text style={[styles.guideText, selected && styles.guideTextActive]}>
+                  {guide.title}
                 </Text>
               </Pressable>
             );
           })}
         </View>
-      ) : null}
 
-      <View style={styles.guideRow}>
-        {guides.map((guide) => {
-          const selected = activeGuide?.id === guide.id;
-          return (
-            <Pressable
-              key={guide.id}
-              onPress={() => setActiveGuide(selected ? null : guide)}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-              style={({ pressed }) => [
-                styles.guideButton,
-                selected && styles.guideButtonActive,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={[styles.guideText, selected && styles.guideTextActive]}>
-                {guide.title}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+        <CoachingBanner
+          feedback={feedback}
+          isAnalyzing={isAnalyzing}
+          errorMessage={coachError}
+          voiceEnabled={voiceEnabled}
+          onToggleVoice={() => setVoiceEnabled((prev) => !prev)}
+        />
 
-      <CoachingBanner
-        feedback={feedback}
-        isAnalyzing={isAnalyzing}
-        errorMessage={coachError}
-        voiceEnabled={voiceEnabled}
-        onToggleVoice={() => setVoiceEnabled((prev) => !prev)}
-      />
+        <View style={styles.actionRow}>
+          <Pressable
+            onPress={() => void handleAnalyzeFrame()}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+          >
+            <Text style={styles.primaryButtonText}>Analizar pose</Text>
+          </Pressable>
 
-      <View style={styles.actionRow}>
-        <Pressable
-          onPress={() => void handleAnalyzeFrame()}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
-        >
-          <Text style={styles.primaryButtonText}>Analizar pose</Text>
-        </Pressable>
+          <Pressable
+            onPress={() => void handleCurateBurst()}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+          >
+            <Text style={styles.secondaryButtonText}>Curar ráfaga</Text>
+          </Pressable>
+        </View>
 
-        <Pressable
-          onPress={() => void handleCurateBurst()}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
-        >
-          <Text style={styles.secondaryButtonText}>Curar ráfaga</Text>
-        </Pressable>
-      </View>
-
-      <BurstCurationSheet
-        summary={burstSummary}
-        isCurating={isCurating}
-        errorMessage={curationError}
-        onRetry={() => void handleCurateBurst()}
-      />
+        <BurstCurationSheet
+          summary={burstSummary}
+          isCurating={isCurating}
+          errorMessage={curationError}
+          onRetry={() => void handleCurateBurst()}
+        />
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -230,6 +333,8 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  scrollContent: {
     padding: spacing.lg,
     gap: spacing.md,
   },
@@ -237,13 +342,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  headerControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   title: {
     ...typography.title,
     color: colors.textPrimary,
   },
   viewfinder: {
-    height: 280,
+    height: 300,
     borderRadius: radii.lg,
     backgroundColor: colors.surface,
     borderWidth: 1,
@@ -270,6 +381,9 @@ const styles = StyleSheet.create({
   controlChipTextActive: {
     color: colors.textOnAccent,
   },
+  softLightPanel: {
+    gap: spacing.sm,
+  },
   presetRow: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -294,6 +408,46 @@ const styles = StyleSheet.create({
   },
   presetTextActive: {
     color: colors.accent,
+  },
+  intensityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  intensityLabel: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  intensityControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  stepButton: {
+    minWidth: MIN_TOUCH_TARGET_DP,
+    minHeight: MIN_TOUCH_TARGET_DP,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surfaceElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepButtonText: {
+    ...typography.section,
+    color: colors.textPrimary,
+  },
+  intensityValue: {
+    ...typography.monoMetric,
+    color: colors.textPrimary,
+    minWidth: 44,
+    textAlign: 'center',
   },
   guideRow: {
     flexDirection: 'row',

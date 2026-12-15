@@ -22,6 +22,6 @@
       "@presentation/*": ["src/presentation/*"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "vitest.config.ts"],
+  "include": ["App.tsx", "src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "vitest.config.ts"],
   "exclude": ["node_modules", "dist", ".expo", "Reverse"]
 }

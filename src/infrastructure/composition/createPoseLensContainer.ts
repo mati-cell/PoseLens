@@ -11,6 +11,7 @@ import { GeminiPhotoCuratorAdapter } from '@infrastructure/gemini/GeminiPhotoCur
 import { GeminiPoseCoachAdapter } from '@infrastructure/gemini/GeminiPoseCoachAdapter';
 import {
   createExpoFileDeletionDriver,
+  createExpoMediaLibraryDriver,
   ExpoFilePhotoLibraryAdapter,
 } from '@infrastructure/media/ExpoFilePhotoLibraryAdapter';
 import {
@@ -39,7 +40,10 @@ export function createPoseLensContainer(options: CreateContainerOptions): PoseLe
   const imageNormalizer = new ExpoImageNormalizerAdapter(createExpoImageManipulatorDriver());
   const voiceGuidance = new ExpoVoiceGuidanceAdapter(createExpoSpeechDriver());
   const brightnessAdapter = new ExpoSoftLightBrightnessAdapter(createExpoBrightnessDriver());
-  const photoLibrary = new ExpoFilePhotoLibraryAdapter(createExpoFileDeletionDriver());
+  const photoLibrary = new ExpoFilePhotoLibraryAdapter(
+    createExpoFileDeletionDriver(),
+    createExpoMediaLibraryDriver(),
+  );
 
   const clientConfig =
     options.geminiModel === undefined

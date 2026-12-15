@@ -38,7 +38,9 @@ export interface StudioScreenProps {
   readonly coachPollIntervalMs?: number;
   readonly onCaptureFrameRequest?: () => Promise<{ base64: string; mimeType: 'image/jpeg' | 'image/png' }>;
   readonly onCaptureBurstRequest?: () => Promise<readonly ShotCandidate[]>;
+  readonly onSaveShotRequest?: (uri: string) => Promise<void>;
   readonly onDiscardShotRequest?: (uri: string) => Promise<void>;
+  readonly onDiscardBatchRequest?: (uris: readonly string[]) => Promise<number>;
 }
 
 const SOFT_LIGHT_PRESETS: readonly { readonly id: SoftLightPreset; readonly label: string }[] = [
@@ -56,7 +58,9 @@ export function StudioScreen({
   coachPollIntervalMs = DEFAULT_COACH_POLL_INTERVAL_MS,
   onCaptureFrameRequest,
   onCaptureBurstRequest,
+  onSaveShotRequest,
   onDiscardShotRequest,
+  onDiscardBatchRequest,
 }: StudioScreenProps): React.JSX.Element {
   const softLightUseCase = useMemo(() => new AdjustSoftLightUseCase(), []);
   const guides = useMemo(() => PoseGuideCatalog.getAll(), []);
@@ -70,6 +74,47 @@ export function StudioScreen({
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [coachError, setCoachError] = useState<string | null>(null);
   const isAnalyzingRef = useRef(false);
+
+  const handleSaveShot = async (shotId: string, uri: string): Promise<void> => {
+    try {
+      if (onSaveShotRequest) {
+        await onSaveShotRequest(uri);
+      }
+      setSavedShotIds((prev) => new Set(prev).add(shotId));
+    } catch (error) {
+      setCurationError(error instanceof Error ? error.message : 'No se pudo guardar la toma.');
+    }
+  };
+
+  const handleCleanDeletedShots = async (): Promise<void> => {
+    if (!burstSummary) {
+      return;
+    }
+    const deletedIds = new Set(burstSummary.deleteShots.map((s) => s.shotId));
+    const uris = burstSummary.deleteShots
+      .map((s) => burstShotsById[s.shotId]?.uri)
+      .filter((uri): uri is string => typeof uri === 'string');
+
+    try {
+      if (onDiscardBatchRequest && uris.length > 0) {
+        await onDiscardBatchRequest(uris);
+      }
+      setBurstSummary((prev) => {
+        if (!prev) {
+          return prev;
+        }
+        const remaining = prev.results.filter((item) => !deletedIds.has(item.shotId));
+        return {
+          results: remaining,
+          postShots: remaining.filter((item) => item.category === 'POST'),
+          keepShots: remaining.filter((item) => item.category === 'KEEP'),
+          deleteShots: [],
+        };
+      });
+    } catch (error) {
+      setCurationError(error instanceof Error ? error.message : 'No se pudieron limpiar las tomas.');
+    }
+  };
 
   const handleDiscardShot = async (shotId: string, uri: string): Promise<void> => {
     try {
@@ -95,6 +140,7 @@ export function StudioScreen({
 
   const [burstSummary, setBurstSummary] = useState<CurateBurstSummary | null>(null);
   const [burstShotsById, setBurstShotsById] = useState<Readonly<Record<string, ShotCandidate>>>({});
+  const [savedShotIds, setSavedShotIds] = useState<Set<string>>(() => new Set());
   const [isCurating, setIsCurating] = useState(false);
   const [curationError, setCurationError] = useState<string | null>(null);
 
@@ -351,10 +397,13 @@ export function StudioScreen({
         <BurstCurationSheet
           summary={burstSummary}
           shotsById={burstShotsById}
+          savedShotIds={savedShotIds}
           isCurating={isCurating}
           errorMessage={curationError}
           onRetry={() => void handleCurateBurst()}
+          onSaveShot={(shotId, uri) => void handleSaveShot(shotId, uri)}
           onDiscardShot={(shotId, uri) => void handleDiscardShot(shotId, uri)}
+          onCleanDeletedShots={() => void handleCleanDeletedShots()}
         />
       </ScrollView>
     </SafeAreaView>

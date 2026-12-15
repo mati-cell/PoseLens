@@ -1,7 +1,7 @@
 export { DomainError, InvalidBurstError } from './errors/DomainError';
 export type { CoachingFeedback, CoachingUrgency } from './models/CoachingFeedback';
 export { CURATED_SHOT_CATEGORIES, type CuratedShotCategory } from './models/CuratedShotCategory';
-export type { PoseCategory, PoseGuide, PoseLandmark } from './models/PoseGuide';
+export type { PoseCategory, PoseConnection, PoseGuide, PoseLandmark } from './models/PoseGuide';
 export { PoseGuideCatalog } from './models/PoseGuideCatalog';
 export type { CuratedShotResult, ShotCandidate } from './models/ShotCandidate';
 export type { SoftLightConfig, SoftLightPreset } from './models/SoftLightConfig';

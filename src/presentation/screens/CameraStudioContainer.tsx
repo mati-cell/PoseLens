@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions, type CameraType } from 'expo-camera';
-import type {
-  CuratedShotResult,
-  CurationSessionRecord,
-  ShotCandidate,
-  SoftLightConfig,
-  StudioPreferences,
+import {
+  type CuratedShotResult,
+  type CurationSessionRecord,
+  FAST_COACH_MAX_IMAGE_EDGE_PX,
+  type ShotCandidate,
+  type SoftLightConfig,
+  type StudioPreferences,
 } from '@domain/index';
 import type { PoseLensContainer } from '@infrastructure/index';
 import { StudioScreen } from '@presentation/screens/StudioScreen';
@@ -72,6 +73,7 @@ export function CameraStudioContainer({
       uri: photo.uri,
       width: photo.width,
       height: photo.height,
+      maxEdgePx: FAST_COACH_MAX_IMAGE_EDGE_PX,
     });
   }, [container.imageNormalizer]);
 

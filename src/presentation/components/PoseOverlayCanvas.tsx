@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Line } from 'react-native-svg';
-import type { PoseGuide, PoseLandmark } from '@domain/index';
+import Svg, { Ellipse, Line, Path } from 'react-native-svg';
+import type { PoseGuide } from '@domain/index';
 import { colors, radii, spacing, typography } from '@presentation/theme/tokens';
 
 export interface PoseOverlayCanvasProps {
@@ -9,19 +9,89 @@ export interface PoseOverlayCanvasProps {
   readonly showGrid?: boolean;
 }
 
+interface SilhouetteFigureProps {
+  readonly headX: number;
+  readonly headY: number;
+  readonly shoulderSpan: number;
+  readonly tiltOffset?: number;
+}
+
+function SilhouetteFigure({
+  headX,
+  headY,
+  shoulderSpan,
+  tiltOffset = 0,
+}: SilhouetteFigureProps): React.JSX.Element {
+  const halfSpan = shoulderSpan / 2;
+  const shoulderY = headY + 16;
+  const torsoBottomY = Math.min(96, shoulderY + 34);
+  const leftX = headX - halfSpan;
+  const rightX = headX + halfSpan;
+
+  const torsoPath = [
+    `M ${leftX} ${torsoBottomY}`,
+    `C ${leftX} ${shoulderY + 4}, ${headX - 8} ${shoulderY}, ${headX - 4.5} ${shoulderY - 3}`,
+    `L ${headX + 4.5} ${shoulderY - 3}`,
+    `C ${headX + 8} ${shoulderY}, ${rightX} ${shoulderY + 4}, ${rightX} ${torsoBottomY}`,
+  ].join(' ');
+
+  return (
+    <>
+      <Ellipse
+        cx={headX + tiltOffset}
+        cy={headY}
+        rx={7.2}
+        ry={9.5}
+        stroke="rgba(245, 166, 35, 0.78)"
+        strokeWidth="1.2"
+        fill="rgba(245, 166, 35, 0.08)"
+      />
+      <Line
+        x1={headX + tiltOffset - 4.5}
+        y1={headY - 1}
+        x2={headX + tiltOffset + 4.5}
+        y2={headY - 1}
+        stroke="rgba(244, 246, 250, 0.42)"
+        strokeWidth="0.6"
+      />
+      <Path
+        d={torsoPath}
+        stroke="rgba(245, 166, 35, 0.78)"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+        fill="rgba(245, 166, 35, 0.06)"
+      />
+    </>
+  );
+}
+
 export function PoseOverlayCanvas({
   guide,
   showGrid = true,
 }: PoseOverlayCanvasProps): React.JSX.Element {
-  const landmarkMap = useMemo(() => {
-    const map = new Map<string, PoseLandmark>();
+  const figures = useMemo(() => {
     if (!guide) {
-      return map;
+      return [];
     }
-    for (const lm of guide.landmarks) {
-      map.set(lm.label, lm);
+
+    if (guide.category === 'COUPLE') {
+      return [
+        { key: 'a', headX: 37, headY: 32, shoulderSpan: 26, tiltOffset: 1 },
+        { key: 'b', headX: 63, headY: 34, shoulderSpan: 26, tiltOffset: -1 },
+      ];
     }
-    return map;
+
+    const headLandmark =
+      guide.landmarks.find((lm) =>
+        ['eye-line', 'head', 'crown'].includes(lm.label),
+      ) ?? guide.landmarks[0];
+
+    const headX = (headLandmark?.x ?? 0.5) * 100;
+    const headY = (headLandmark?.y ?? 0.32) * 100;
+    const shoulderSpan = guide.category === 'PORTRAIT' || guide.category === 'SELFIE' ? 42 : 34;
+    const tiltOffset = guide.id.includes('angle') || guide.id.includes('shoulder') ? -1.5 : 0;
+
+    return [{ key: 'single', headX, headY, shoulderSpan, tiltOffset }];
   }, [guide]);
 
   return (
@@ -46,36 +116,13 @@ export function PoseOverlayCanvas({
           preserveAspectRatio="none"
           style={StyleSheet.absoluteFillObject}
         >
-          {guide.connections?.map(([fromLabel, toLabel]) => {
-            const from = landmarkMap.get(fromLabel);
-            const to = landmarkMap.get(toLabel);
-            if (!from || !to) {
-              return null;
-            }
-            return (
-              <Line
-                key={`${fromLabel}-${toLabel}`}
-                x1={from.x * 100}
-                y1={from.y * 100}
-                x2={to.x * 100}
-                y2={to.y * 100}
-                stroke="rgba(245, 166, 35, 0.68)"
-                strokeWidth="0.9"
-                strokeDasharray="2.5, 2"
-                strokeLinecap="round"
-              />
-            );
-          })}
-
-          {guide.landmarks.map((landmark) => (
-            <Circle
-              key={landmark.label}
-              cx={landmark.x * 100}
-              cy={landmark.y * 100}
-              r="1.9"
-              stroke={colors.accent}
-              strokeWidth="0.8"
-              fill="rgba(245, 166, 35, 0.28)"
+          {figures.map((fig) => (
+            <SilhouetteFigure
+              key={fig.key}
+              headX={fig.headX}
+              headY={fig.headY}
+              shoulderSpan={fig.shoulderSpan}
+              tiltOffset={fig.tiltOffset}
             />
           ))}
         </Svg>
@@ -141,23 +188,22 @@ const styles = StyleSheet.create({
   },
   hintPill: {
     position: 'absolute',
-    bottom: spacing.lg,
-    left: spacing.lg,
-    right: spacing.lg,
-    backgroundColor: 'rgba(11, 13, 18, 0.78)',
+    bottom: spacing.sm,
+    left: spacing.md,
+    right: spacing.md,
+    backgroundColor: 'rgba(11, 13, 18, 0.72)',
     borderWidth: 1,
     borderColor: colors.borderSubtle,
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.xs,
   },
   hintTitle: {
     ...typography.caption,
     color: colors.accent,
-    marginBottom: 2,
   },
   hintText: {
-    ...typography.body,
+    ...typography.caption,
     color: colors.textPrimary,
   },
 });

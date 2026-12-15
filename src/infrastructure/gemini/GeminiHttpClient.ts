@@ -1,6 +1,6 @@
 import { InfrastructureError } from '@infrastructure/errors/InfrastructureError';
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const GEMINI_API_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 export interface GeminiPart {
@@ -35,7 +35,8 @@ export class GeminiHttpClient {
       throw new InfrastructureError('MISSING_GEMINI_API_KEY', 'Gemini API key is required.');
     }
     this.apiKey = options.apiKey.trim();
-    this.model = options.model?.trim() || DEFAULT_GEMINI_MODEL;
+    const rawModel = options.model?.trim() || DEFAULT_GEMINI_MODEL;
+    this.model = rawModel.replace(/^models\//, '');
     this.fetchFn = options.fetchFn ?? fetch;
   }
 
@@ -61,9 +62,21 @@ export class GeminiHttpClient {
     }
 
     if (!response.ok) {
+      let detail = response.statusText;
+      if (typeof response.text === 'function') {
+        try {
+          const errorBody = await response.text();
+          const parsedError = JSON.parse(errorBody) as { error?: { message?: string } };
+          if (parsedError.error?.message) {
+            detail = parsedError.error.message;
+          }
+        } catch {
+          // Keep statusText fallback if error body is unavailable or non-JSON.
+        }
+      }
       throw new InfrastructureError(
         'GEMINI_HTTP_ERROR',
-        `Gemini API responded with HTTP ${response.status} (${response.statusText}).`,
+        `Gemini API HTTP ${response.status}: ${detail}`,
       );
     }
 

@@ -12,6 +12,13 @@
         {
           "cameraPermission": "PoseLens necesita acceso a la cámara para guías de pose y curaduría de ráfagas."
         }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "PoseLens necesita acceso a tu galería para guardar las mejores tomas.",
+          "savePhotosPermission": "PoseLens necesita permiso para guardar tus fotos seleccionadas."
+        }
       ]
     ],
     "ios": {

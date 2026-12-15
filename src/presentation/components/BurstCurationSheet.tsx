@@ -23,10 +23,13 @@ export type CurationFilter = 'ALL' | CuratedShotCategory;
 export interface BurstCurationSheetProps {
   readonly summary: CurateBurstSummary | null;
   readonly shotsById?: Readonly<Record<string, ShotCandidate>>;
+  readonly savedShotIds?: ReadonlySet<string>;
   readonly isCurating: boolean;
   readonly errorMessage: string | null;
   readonly onRetry?: () => void;
+  readonly onSaveShot?: (shotId: string, uri: string) => void;
   readonly onDiscardShot?: (shotId: string, uri: string) => void;
+  readonly onCleanDeletedShots?: () => void;
 }
 
 const CATEGORY_LABELS: Record<CuratedShotCategory, string> = {
@@ -55,12 +58,16 @@ function resolveCategoryColor(category: CuratedShotCategory): string {
 interface CuratedShotRowProps {
   readonly item: CuratedShotResult;
   readonly candidate: ShotCandidate | undefined;
+  readonly isSaved: boolean;
+  readonly onSaveShot: ((shotId: string, uri: string) => void) | undefined;
   readonly onDiscardShot: ((shotId: string, uri: string) => void) | undefined;
 }
 
 function CuratedShotRow({
   item,
   candidate,
+  isSaved,
+  onSaveShot,
   onDiscardShot,
 }: CuratedShotRowProps): React.JSX.Element {
   const badgeColor = resolveCategoryColor(item.category);
@@ -89,16 +96,36 @@ function CuratedShotRow({
           <Text style={styles.shotIdText}>{item.shotId}</Text>
           <Text style={styles.rationaleText}>{item.rationale}</Text>
 
-          {candidate && onDiscardShot ? (
-            <Pressable
-              onPress={() => onDiscardShot(item.shotId, candidate.uri)}
-              accessibilityRole="button"
-              accessibilityLabel={`Eliminar ${item.shotId}`}
-              style={({ pressed }) => [styles.discardButton, pressed && styles.pressed]}
-            >
-              <Text style={styles.discardButtonText}>Eliminar toma</Text>
-            </Pressable>
-          ) : null}
+          <View style={styles.rowActions}>
+            {candidate && onSaveShot && item.category !== 'DELETE' ? (
+              <Pressable
+                onPress={() => onSaveShot(item.shotId, candidate.uri)}
+                disabled={isSaved}
+                accessibilityRole="button"
+                accessibilityLabel={`Guardar ${item.shotId} en galería`}
+                style={({ pressed }) => [
+                  styles.saveButton,
+                  isSaved && styles.saveButtonDone,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.saveButtonText, isSaved && styles.saveButtonTextDone]}>
+                  {isSaved ? 'Guardada' : 'Guardar'}
+                </Text>
+              </Pressable>
+            ) : null}
+
+            {candidate && onDiscardShot ? (
+              <Pressable
+                onPress={() => onDiscardShot(item.shotId, candidate.uri)}
+                accessibilityRole="button"
+                accessibilityLabel={`Eliminar ${item.shotId}`}
+                style={({ pressed }) => [styles.discardButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.discardButtonText}>Eliminar toma</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       </View>
     </View>
@@ -108,10 +135,13 @@ function CuratedShotRow({
 export function BurstCurationSheet({
   summary,
   shotsById,
+  savedShotIds,
   isCurating,
   errorMessage,
   onRetry,
+  onSaveShot,
   onDiscardShot,
+  onCleanDeletedShots,
 }: BurstCurationSheetProps): React.JSX.Element {
   const [filter, setFilter] = useState<CurationFilter>('ALL');
 
@@ -171,6 +201,18 @@ export function BurstCurationSheet({
         </Text>
       </View>
 
+      {summary.deleteShots.length > 0 && onCleanDeletedShots ? (
+        <Pressable
+          onPress={onCleanDeletedShots}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.cleanAllButton, pressed && styles.pressed]}
+        >
+          <Text style={styles.cleanAllText}>
+            Limpiar descartadas ({summary.deleteShots.length})
+          </Text>
+        </Pressable>
+      ) : null}
+
       <View style={styles.filterRow}>
         {FILTER_TABS.map((tab) => {
           const selected = filter === tab.id;
@@ -205,6 +247,8 @@ export function BurstCurationSheet({
               key={item.shotId}
               item={item}
               candidate={shotsById?.[item.shotId]}
+              isSaved={savedShotIds?.has(item.shotId) ?? false}
+              onSaveShot={onSaveShot}
               onDiscardShot={onDiscardShot}
             />
           ))}
@@ -307,11 +351,48 @@ const styles = StyleSheet.create({
     ...typography.body,
     color: colors.textPrimary,
   },
+  rowActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  saveButton: {
+    minHeight: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.success,
+    justifyContent: 'center',
+  },
+  saveButtonDone: {
+    backgroundColor: colors.success,
+  },
+  saveButtonText: {
+    ...typography.caption,
+    color: colors.success,
+  },
+  saveButtonTextDone: {
+    color: colors.textOnAccent,
+  },
+  cleanAllButton: {
+    minHeight: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cleanAllText: {
+    ...typography.caption,
+    color: colors.danger,
+  },
   discardButton: {
     alignSelf: 'flex-start',
     minHeight: MIN_TOUCH_TARGET_DP,
     paddingHorizontal: spacing.md,
-    marginTop: spacing.xs,
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.danger,

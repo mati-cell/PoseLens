@@ -19,8 +19,10 @@ export { GeminiPoseCoachAdapter, type GeminiPoseCoachOptions } from './gemini/Ge
 export { GeminiResponseParser } from './gemini/GeminiResponseParser';
 export {
   createExpoFileDeletionDriver,
+  createExpoMediaLibraryDriver,
   ExpoFilePhotoLibraryAdapter,
   type FileDeletionDriver,
+  type MediaLibraryDriver,
 } from './media/ExpoFilePhotoLibraryAdapter';
 export {
   createExpoImageManipulatorDriver,

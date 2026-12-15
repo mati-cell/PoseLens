@@ -5,12 +5,22 @@ export type { PoseCategory, PoseGuide, PoseLandmark } from './models/PoseGuide';
 export { PoseGuideCatalog } from './models/PoseGuideCatalog';
 export type { CuratedShotResult, ShotCandidate } from './models/ShotCandidate';
 export type { SoftLightConfig, SoftLightPreset } from './models/SoftLightConfig';
+export {
+  DEFAULT_STUDIO_PREFERENCES,
+  type StudioPreferences,
+} from './models/StudioPreferences';
 export type { HapticsPort } from './ports/HapticsPort';
 export type { PhotoCuratorPort } from './ports/PhotoCuratorPort';
 export type { PhotoLibraryPort } from './ports/PhotoLibraryPort';
 export type { AnalyzeFrameInput, PoseCoachPort } from './ports/PoseCoachPort';
+export type { PreferencesPort } from './ports/PreferencesPort';
 export type { VoiceGuidancePort } from './ports/VoiceGuidancePort';
 export { BurstValidator, MAX_BURST_SHOTS, MIN_BURST_SHOTS } from './validation/BurstValidator';
+export {
+  type CaptureTimerSeconds,
+  CaptureTimerPolicy,
+  TIMER_SECONDS_OPTIONS,
+} from './validation/CaptureTimerPolicy';
 export { CurationPolicy, MAX_POST_PICKS } from './validation/CurationPolicy';
 export { type BurstCurationMetrics, CurationStats } from './validation/CurationStats';
 export {

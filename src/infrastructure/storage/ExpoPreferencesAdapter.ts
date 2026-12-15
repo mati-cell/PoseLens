@@ -1,0 +1,77 @@
+import type * as FileSystemModule from 'expo-file-system';
+import {
+  DEFAULT_STUDIO_PREFERENCES,
+  type PreferencesPort,
+  type StudioPreferences,
+} from '@domain/index';
+
+const PREFERENCES_FILENAME = 'poselens-preferences.json';
+
+export interface PreferencesStorageDriver {
+  readJson(): Promise<string | null>;
+  writeJson(serialized: string): Promise<void>;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export class ExpoPreferencesAdapter implements PreferencesPort {
+  constructor(private readonly driver: PreferencesStorageDriver) {}
+
+  async load(): Promise<StudioPreferences> {
+    const raw = await this.driver.readJson();
+    if (!raw || raw.trim().length === 0) {
+      return DEFAULT_STUDIO_PREFERENCES;
+    }
+
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!isRecord(parsed)) {
+        return DEFAULT_STUDIO_PREFERENCES;
+      }
+
+      return {
+        voiceEnabled:
+          typeof parsed['voiceEnabled'] === 'boolean'
+            ? parsed['voiceEnabled']
+            : DEFAULT_STUDIO_PREFERENCES.voiceEnabled,
+        showGrid:
+          typeof parsed['showGrid'] === 'boolean'
+            ? parsed['showGrid']
+            : DEFAULT_STUDIO_PREFERENCES.showGrid,
+        timerSeconds:
+          typeof parsed['timerSeconds'] === 'number'
+            ? (parsed['timerSeconds'] as StudioPreferences['timerSeconds'])
+            : DEFAULT_STUDIO_PREFERENCES.timerSeconds,
+        burstCount:
+          typeof parsed['burstCount'] === 'number'
+            ? parsed['burstCount']
+            : DEFAULT_STUDIO_PREFERENCES.burstCount,
+      };
+    } catch {
+      return DEFAULT_STUDIO_PREFERENCES;
+    }
+  }
+
+  async save(preferences: StudioPreferences): Promise<void> {
+    await this.driver.writeJson(JSON.stringify(preferences));
+  }
+}
+
+export function createExpoPreferencesStorageDriver(): PreferencesStorageDriver {
+  const FileSystem = require('expo-file-system') as typeof FileSystemModule;
+  const preferencesFile = new FileSystem.File(FileSystem.Paths.document, PREFERENCES_FILENAME);
+
+  return {
+    readJson: async () => {
+      if (!preferencesFile.exists) {
+        return null;
+      }
+      return preferencesFile.text();
+    },
+    writeJson: async (serialized) => {
+      preferencesFile.write(serialized);
+    },
+  };
+}

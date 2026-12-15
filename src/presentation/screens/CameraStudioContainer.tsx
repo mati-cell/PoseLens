@@ -1,7 +1,7 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions, type CameraType } from 'expo-camera';
-import type { ShotCandidate, SoftLightConfig } from '@domain/index';
+import type { ShotCandidate, SoftLightConfig, StudioPreferences } from '@domain/index';
 import type { PoseLensContainer } from '@infrastructure/index';
 import { StudioScreen } from '@presentation/screens/StudioScreen';
 import {
@@ -23,7 +23,27 @@ export function CameraStudioContainer({
 }: CameraStudioContainerProps): React.JSX.Element {
   const [permission, requestPermission] = useCameraPermissions();
   const [facing, setFacing] = useState<CameraType>('front');
+  const [initialPreferences, setInitialPreferences] = useState<StudioPreferences | null>(null);
   const cameraRef = useRef<CameraView | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    void container.preferencesUseCase.loadPreferences().then((prefs) => {
+      if (mounted) {
+        setInitialPreferences(prefs);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [container.preferencesUseCase]);
+
+  const handlePreferencesChange = useCallback(
+    (prefs: StudioPreferences) => {
+      void container.preferencesUseCase.savePreferences(prefs);
+    },
+    [container.preferencesUseCase],
+  );
 
   const captureNormalizedFrame = useCallback(async () => {
     const camera = cameraRef.current;
@@ -103,7 +123,7 @@ export function CameraStudioContainer({
     [facing],
   );
 
-  if (!permission) {
+  if (!permission || !initialPreferences) {
     return (
       <SafeAreaView style={styles.centeredScreen}>
         <ActivityIndicator size="large" color={colors.accent} />
@@ -137,6 +157,8 @@ export function CameraStudioContainer({
       renderViewfinder={renderViewfinder}
       onSoftLightChange={handleSoftLightChange}
       onHapticCue={handleHapticCue}
+      initialPreferences={initialPreferences}
+      onPreferencesChange={handlePreferencesChange}
       onCaptureFrameRequest={captureNormalizedFrame}
       onCaptureBurstRequest={captureBurst}
       onSaveShotRequest={(uri) => container.manageShotUseCase.saveShot(uri)}

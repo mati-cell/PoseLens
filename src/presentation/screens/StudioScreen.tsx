@@ -7,14 +7,18 @@ import {
   type CurateBurstUseCase,
 } from '@application/index';
 import {
+  type CaptureTimerSeconds,
+  CaptureTimerPolicy,
   type CoachingFeedback,
   DEFAULT_SOFT_LIGHT_CONFIG,
+  DEFAULT_STUDIO_PREFERENCES,
   type PoseCategory,
   type PoseGuide,
   PoseGuideCatalog,
   type ShotCandidate,
   type SoftLightConfig,
   type SoftLightPreset,
+  type StudioPreferences,
 } from '@domain/index';
 import { BurstCurationSheet } from '@presentation/components/BurstCurationSheet';
 import { CoachingBanner } from '@presentation/components/CoachingBanner';
@@ -38,6 +42,8 @@ export interface StudioScreenProps {
   readonly renderViewfinder?: () => React.ReactNode;
   readonly onSoftLightChange?: (config: SoftLightConfig) => void;
   readonly onHapticCue?: (kind: 'light' | 'success') => void;
+  readonly initialPreferences?: StudioPreferences;
+  readonly onPreferencesChange?: (preferences: StudioPreferences) => void;
   readonly coachPollIntervalMs?: number;
   readonly onCaptureFrameRequest?: () => Promise<{ base64: string; mimeType: 'image/jpeg' | 'image/png' }>;
   readonly onCaptureBurstRequest?: (shotCount: number) => Promise<readonly ShotCandidate[]>;
@@ -70,6 +76,8 @@ export function StudioScreen({
   renderViewfinder,
   onSoftLightChange,
   onHapticCue,
+  initialPreferences = DEFAULT_STUDIO_PREFERENCES,
+  onPreferencesChange,
   coachPollIntervalMs = DEFAULT_COACH_POLL_INTERVAL_MS,
   onCaptureFrameRequest,
   onCaptureBurstRequest,
@@ -88,10 +96,15 @@ export function StudioScreen({
   );
   const [activeGuide, setActiveGuide] = useState<PoseGuide | null>(guides[0] ?? null);
   const [softLight, setSoftLight] = useState<SoftLightConfig>(DEFAULT_SOFT_LIGHT_CONFIG);
-  const [voiceEnabled, setVoiceEnabled] = useState(true);
-  const [showGrid, setShowGrid] = useState(true);
+  const [voiceEnabled, setVoiceEnabled] = useState(initialPreferences.voiceEnabled);
+  const [showGrid, setShowGrid] = useState(initialPreferences.showGrid);
+  const [timerSeconds, setTimerSeconds] = useState<CaptureTimerSeconds>(
+    initialPreferences.timerSeconds,
+  );
   const [liveCoachActive, setLiveCoachActive] = useState(false);
-  const [burstCount, setBurstCount] = useState<number>(4);
+  const [burstCount, setBurstCount] = useState<number>(initialPreferences.burstCount);
+  const [countdownRemaining, setCountdownRemaining] = useState<number | null>(null);
+  const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const [feedback, setFeedback] = useState<CoachingFeedback | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -167,6 +180,50 @@ export function StudioScreen({
   const [savedShotIds, setSavedShotIds] = useState<Set<string>>(() => new Set());
   const [isCurating, setIsCurating] = useState(false);
   const [curationError, setCurationError] = useState<string | null>(null);
+
+  useEffect(() => {
+    onPreferencesChange?.({
+      voiceEnabled,
+      showGrid,
+      timerSeconds,
+      burstCount,
+    });
+  }, [burstCount, onPreferencesChange, showGrid, timerSeconds, voiceEnabled]);
+
+  const cancelCountdown = useCallback(() => {
+    if (countdownTimerRef.current !== null) {
+      clearInterval(countdownTimerRef.current);
+      countdownTimerRef.current = null;
+    }
+    setCountdownRemaining(null);
+  }, []);
+
+  useEffect(() => () => cancelCountdown(), [cancelCountdown]);
+
+  const runWithCountdown = useCallback(
+    (action: () => Promise<void>) => {
+      if (timerSeconds === 0) {
+        void action();
+        return;
+      }
+
+      cancelCountdown();
+      let remaining: number = timerSeconds;
+      setCountdownRemaining(remaining);
+      onHapticCue?.('light');
+
+      countdownTimerRef.current = setInterval(() => {
+        remaining -= 1;
+        if (remaining <= 0) {
+          cancelCountdown();
+          void action();
+          return;
+        }
+        setCountdownRemaining(remaining);
+      }, 1000);
+    },
+    [cancelCountdown, onHapticCue, timerSeconds],
+  );
 
   const updateSoftLight = useCallback(
     (updater: (prev: SoftLightConfig) => SoftLightConfig) => {
@@ -270,6 +327,26 @@ export function StudioScreen({
           <Text style={styles.title}>PoseLens</Text>
           <View style={styles.headerControls}>
             <Pressable
+              onPress={() => {
+                setTimerSeconds((prev) => CaptureTimerPolicy.nextOption(prev));
+                onHapticCue?.('light');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`Temporizador de disparo: ${timerSeconds} segundos`}
+              style={({ pressed }) => [
+                styles.controlChip,
+                timerSeconds > 0 && styles.controlChipActive,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text
+                style={[styles.controlChipText, timerSeconds > 0 && styles.controlChipTextActive]}
+              >
+                {timerSeconds > 0 ? `${timerSeconds}s` : 'Timer'}
+              </Text>
+            </Pressable>
+
+            <Pressable
               onPress={() => setShowGrid((prev) => !prev)}
               accessibilityRole="switch"
               accessibilityState={{ checked: showGrid }}
@@ -327,6 +404,18 @@ export function StudioScreen({
           {renderViewfinder ? renderViewfinder() : null}
           <PoseOverlayCanvas guide={activeGuide} showGrid={showGrid} />
           <SoftLightOverlay config={softLight} />
+          {countdownRemaining !== null ? (
+            <Pressable
+              onPress={cancelCountdown}
+              accessibilityRole="button"
+              accessibilityLabel="Cancelar temporizador"
+              accessibilityLiveRegion="assertive"
+              style={styles.countdownOverlay}
+            >
+              <Text style={styles.countdownNumber}>{countdownRemaining}</Text>
+              <Text style={styles.countdownHint}>Toca para cancelar</Text>
+            </Pressable>
+          ) : null}
         </View>
 
         {softLight.enabled ? (
@@ -492,7 +581,7 @@ export function StudioScreen({
           </Pressable>
 
           <Pressable
-            onPress={() => void handleCurateBurst()}
+            onPress={() => runWithCountdown(handleCurateBurst)}
             accessibilityRole="button"
             style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
           >
@@ -547,6 +636,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.borderSubtle,
     overflow: 'hidden',
+  },
+  countdownOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(11, 13, 18, 0.56)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+  },
+  countdownNumber: {
+    fontSize: 64,
+    lineHeight: 72,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    color: colors.accent,
+  },
+  countdownHint: {
+    ...typography.caption,
+    color: colors.textPrimary,
   },
   controlChip: {
     minHeight: MIN_TOUCH_TARGET_DP,

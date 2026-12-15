@@ -38,6 +38,7 @@ export interface StudioScreenProps {
   readonly coachPollIntervalMs?: number;
   readonly onCaptureFrameRequest?: () => Promise<{ base64: string; mimeType: 'image/jpeg' | 'image/png' }>;
   readonly onCaptureBurstRequest?: () => Promise<readonly ShotCandidate[]>;
+  readonly onDiscardShotRequest?: (uri: string) => Promise<void>;
 }
 
 const SOFT_LIGHT_PRESETS: readonly { readonly id: SoftLightPreset; readonly label: string }[] = [
@@ -55,6 +56,7 @@ export function StudioScreen({
   coachPollIntervalMs = DEFAULT_COACH_POLL_INTERVAL_MS,
   onCaptureFrameRequest,
   onCaptureBurstRequest,
+  onDiscardShotRequest,
 }: StudioScreenProps): React.JSX.Element {
   const softLightUseCase = useMemo(() => new AdjustSoftLightUseCase(), []);
   const guides = useMemo(() => PoseGuideCatalog.getAll(), []);
@@ -69,7 +71,30 @@ export function StudioScreen({
   const [coachError, setCoachError] = useState<string | null>(null);
   const isAnalyzingRef = useRef(false);
 
+  const handleDiscardShot = async (shotId: string, uri: string): Promise<void> => {
+    try {
+      if (onDiscardShotRequest) {
+        await onDiscardShotRequest(uri);
+      }
+      setBurstSummary((prev) => {
+        if (!prev) {
+          return prev;
+        }
+        const remaining = prev.results.filter((item) => item.shotId !== shotId);
+        return {
+          results: remaining,
+          postShots: remaining.filter((item) => item.category === 'POST'),
+          keepShots: remaining.filter((item) => item.category === 'KEEP'),
+          deleteShots: remaining.filter((item) => item.category === 'DELETE'),
+        };
+      });
+    } catch (error) {
+      setCurationError(error instanceof Error ? error.message : 'No se pudo eliminar la toma.');
+    }
+  };
+
   const [burstSummary, setBurstSummary] = useState<CurateBurstSummary | null>(null);
+  const [burstShotsById, setBurstShotsById] = useState<Readonly<Record<string, ShotCandidate>>>({});
   const [isCurating, setIsCurating] = useState(false);
   const [curationError, setCurationError] = useState<string | null>(null);
 
@@ -147,7 +172,12 @@ export function StudioScreen({
     setCurationError(null);
     try {
       const shots = await onCaptureBurstRequest();
+      const map: Record<string, ShotCandidate> = {};
+      for (const shot of shots) {
+        map[shot.id] = shot;
+      }
       const summary = await curateBurstUseCase.execute(shots);
+      setBurstShotsById(map);
       setBurstSummary(summary);
     } catch (error) {
       setCurationError(error instanceof Error ? error.message : 'No se pudo curar la ráfaga.');
@@ -320,9 +350,11 @@ export function StudioScreen({
 
         <BurstCurationSheet
           summary={burstSummary}
+          shotsById={burstShotsById}
           isCurating={isCurating}
           errorMessage={curationError}
           onRetry={() => void handleCurateBurst()}
+          onDiscardShot={(shotId, uri) => void handleDiscardShot(shotId, uri)}
         />
       </ScrollView>
     </SafeAreaView>

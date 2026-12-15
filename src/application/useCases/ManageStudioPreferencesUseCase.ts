@@ -16,6 +16,7 @@ function sanitizePreferences(prefs: StudioPreferences): StudioPreferences {
     showGrid: Boolean(prefs.showGrid),
     timerSeconds: CaptureTimerPolicy.normalize(prefs.timerSeconds),
     burstCount: clampBurstCount(prefs.burstCount),
+    hasCompletedOnboarding: Boolean(prefs.hasCompletedOnboarding),
   });
 }
 

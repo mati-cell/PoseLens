@@ -5,6 +5,7 @@ export interface StudioPreferences {
   readonly showGrid: boolean;
   readonly timerSeconds: CaptureTimerSeconds;
   readonly burstCount: number;
+  readonly hasCompletedOnboarding: boolean;
 }
 
 export const DEFAULT_STUDIO_PREFERENCES: StudioPreferences = Object.freeze({
@@ -12,4 +13,5 @@ export const DEFAULT_STUDIO_PREFERENCES: StudioPreferences = Object.freeze({
   showGrid: true,
   timerSeconds: 0,
   burstCount: 4,
+  hasCompletedOnboarding: false,
 });

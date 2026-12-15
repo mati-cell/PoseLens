@@ -34,6 +34,10 @@ export {
   CaptureTimerPolicy,
   TIMER_SECONDS_OPTIONS,
 } from './validation/CaptureTimerPolicy';
+export {
+  type CoachingDirection,
+  CoachingDirectionPolicy,
+} from './validation/CoachingDirectionPolicy';
 export { CurationPolicy, MAX_POST_PICKS } from './validation/CurationPolicy';
 export { type BurstCurationMetrics, CurationStats } from './validation/CurationStats';
 export { MAX_SESSION_HISTORY, SessionHistoryPolicy } from './validation/SessionHistoryPolicy';
@@ -41,6 +45,7 @@ export { type ShotComparisonPair, ShotComparisonPolicy } from './validation/Shot
 export {
   DEFAULT_JPEG_QUALITY,
   DEFAULT_MAX_IMAGE_EDGE_PX,
+  FAST_COACH_MAX_IMAGE_EDGE_PX,
   ImagePayloadPolicy,
   type TargetImageDimensions,
 } from './validation/ImagePayloadPolicy';

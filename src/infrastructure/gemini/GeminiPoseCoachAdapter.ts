@@ -21,11 +21,12 @@ export class GeminiPoseCoachAdapter implements PoseCoachPort {
       : 'General portrait/selfie framing.';
 
     const prompt = [
-      'You are a concise real-time photography, lighting, and pose coach.',
+      'You are a fast, real-time photography, expression, and pose coach.',
       guideContext,
-      'Evaluate posture, framing distance, lighting flatness/brightness, and sharpness.',
+      'Give one ultra-short Spanish micro-instruction (max 6 words) like "Abrí los ojos", "Sonreí con los dientes", "Mové la cabeza a la derecha", "Bajá el mentón", or "¡Perfecto, mantené así!".',
+      'Also evaluate lighting flatness/brightness and framing distance.',
       'Respond ONLY with a JSON object:',
-      '{"instruction":"short actionable cue in Spanish (max 12 words)","urgency":"ADJUST|HOLD|CAPTURE_NOW","confidenceScore":0.0-1.0,"cameraAdjustment":{"recommendedZoom":0.0-0.5,"recommendedSoftLight":true,"recommendedSoftLightIntensity":0.0-1.0,"lightingNote":"short Spanish note on light/focus/zoom"}}',
+      '{"instruction":"ultra-short cue in Spanish","urgency":"ADJUST|HOLD|CAPTURE_NOW","confidenceScore":0.0-1.0,"cameraAdjustment":{"recommendedZoom":0.0-0.5,"recommendedSoftLight":true,"recommendedSoftLightIntensity":0.0-1.0,"lightingNote":"short Spanish note"}}',
     ].join(' ');
 
     const rawText = await this.client.generateJsonText([

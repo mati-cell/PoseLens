@@ -201,33 +201,39 @@ export function PosePickerModal({
                 </Pressable>
 
                 <View style={styles.grid}>
-                  {visibleGuides.map((guide) => {
-                    const selected = activeGuide?.id === guide.id;
-                    return (
-                      <Pressable
-                        key={guide.id}
-                        onPress={() => setInspectedGuide(guide)}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
-                        style={({ pressed }) => [
-                          styles.card,
-                          selected && styles.cardActive,
-                          pressed && styles.pressed,
-                        ]}
-                      >
-                        <View style={styles.cardImageWrap}>
-                          <Image
-                            source={POSE_OVERLAY_ASSETS[guide.overlayKey]}
-                            style={styles.cardImage}
-                            resizeMode="contain"
-                          />
-                        </View>
-                        <Text style={[styles.cardTitle, selected && styles.cardTitleActive]}>
-                          {guide.title}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+                  {visibleGuides.length === 0 ? (
+                    <Text style={styles.freeSubtext}>
+                      Próximamente: poses con vestimenta uniforme para esta selección.
+                    </Text>
+                  ) : (
+                    visibleGuides.map((guide) => {
+                      const selected = activeGuide?.id === guide.id;
+                      return (
+                        <Pressable
+                          key={guide.id}
+                          onPress={() => setInspectedGuide(guide)}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected }}
+                          style={({ pressed }) => [
+                            styles.card,
+                            selected && styles.cardActive,
+                            pressed && styles.pressed,
+                          ]}
+                        >
+                          <View style={styles.cardImageWrap}>
+                            <Image
+                              source={POSE_OVERLAY_ASSETS[guide.overlayKey]}
+                              style={styles.cardImage}
+                              resizeMode="contain"
+                            />
+                          </View>
+                          <Text style={[styles.cardTitle, selected && styles.cardTitleActive]}>
+                            {guide.title}
+                          </Text>
+                        </Pressable>
+                      );
+                    })
+                  )}
                 </View>
               </ScrollView>
             </>

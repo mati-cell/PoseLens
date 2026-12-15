@@ -1,5 +1,9 @@
 import type * as ImageManipulatorModule from 'expo-image-manipulator';
-import { DEFAULT_JPEG_QUALITY, ImagePayloadPolicy } from '@domain/index';
+import {
+  DEFAULT_JPEG_QUALITY,
+  DEFAULT_MAX_IMAGE_EDGE_PX,
+  ImagePayloadPolicy,
+} from '@domain/index';
 import { InfrastructureError } from '@infrastructure/errors/InfrastructureError';
 import type { ShotImageLoader } from '@infrastructure/gemini/GeminiPhotoCuratorAdapter';
 
@@ -22,6 +26,7 @@ export interface NormalizeImageInput {
   readonly uri: string;
   readonly width: number;
   readonly height: number;
+  readonly maxEdgePx?: number;
 }
 
 export interface NormalizedImagePayload {
@@ -33,7 +38,11 @@ export class ExpoImageNormalizerAdapter implements ShotImageLoader {
   constructor(private readonly driver: ImageManipulatorDriver) {}
 
   async normalizeForAnalysis(input: NormalizeImageInput): Promise<NormalizedImagePayload> {
-    const target = ImagePayloadPolicy.computeTargetDimensions(input.width, input.height);
+    const target = ImagePayloadPolicy.computeTargetDimensions(
+      input.width,
+      input.height,
+      input.maxEdgePx ?? DEFAULT_MAX_IMAGE_EDGE_PX,
+    );
     const actions = target.needsResize
       ? [{ resize: { width: target.width, height: target.height } }]
       : [];

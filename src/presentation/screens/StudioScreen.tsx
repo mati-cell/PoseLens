@@ -33,7 +33,6 @@ import {
   type StudioPreferences,
 } from '@domain/index';
 import { BurstCurationSheet } from '@presentation/components/BurstCurationSheet';
-import { CoachingBanner } from '@presentation/components/CoachingBanner';
 import { PoseOverlayCanvas } from '@presentation/components/PoseOverlayCanvas';
 import { PosePickerModal } from '@presentation/components/PosePickerModal';
 import { SessionHistoryModal } from '@presentation/components/SessionHistoryModal';
@@ -47,7 +46,7 @@ import {
   typography,
 } from '@presentation/theme/tokens';
 
-const DEFAULT_COACH_POLL_INTERVAL_MS = 1800;
+const DEFAULT_COACH_POLL_INTERVAL_MS = 900;
 const INTENSITY_STEP = 0.15;
 const BURST_COUNT_OPTIONS = [2, 4, 6, 8] as const;
 const ZOOM_OPTIONS = [
@@ -480,6 +479,21 @@ export function StudioScreen({
         </Pressable>
 
         <Pressable
+          onPress={() => setVoiceEnabled((prev) => !prev)}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: voiceEnabled }}
+          style={({ pressed }) => [
+            styles.chip,
+            voiceEnabled && styles.chipActive,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.chipText, voiceEnabled && styles.chipTextActive]}>
+            {voiceEnabled ? 'Voz: Sí' : 'Voz'}
+          </Text>
+        </Pressable>
+
+        <Pressable
           onPress={() => setShowGrid((prev) => !prev)}
           accessibilityRole="switch"
           accessibilityState={{ checked: showGrid }}
@@ -512,7 +526,15 @@ export function StudioScreen({
       {/* Primary Camera-First Viewfinder */}
       <View style={styles.viewfinder}>
         {renderViewfinder ? renderViewfinder() : null}
-        <PoseOverlayCanvas guide={activeGuide} showGrid={showGrid} showOverlay={showPoseOverlay} />
+        <PoseOverlayCanvas
+          guide={activeGuide}
+          showGrid={showGrid}
+          showOverlay={showPoseOverlay}
+          coachingFeedback={feedback}
+          isAnalyzing={isAnalyzing}
+          coachError={coachError}
+          liveCoachActive={liveCoachActive}
+        />
         <SoftLightOverlay config={softLight} />
 
         <View style={styles.zoomBar}>
@@ -612,17 +634,8 @@ export function StudioScreen({
         </View>
       ) : null}
 
-      {/* Compact Coaching Cue */}
+      {/* Ergonomic One-Handed Thumb Shutter Deck */}
       <View style={styles.bottomDeck}>
-        <CoachingBanner
-          feedback={feedback}
-          isAnalyzing={isAnalyzing}
-          errorMessage={coachError}
-          voiceEnabled={voiceEnabled}
-          onToggleVoice={() => setVoiceEnabled((prev) => !prev)}
-        />
-
-        {/* Clean Shutter & Pose Controls */}
         <View style={styles.shutterDeck}>
           <Pressable
             onPress={() => setPosePickerVisible(true)}
@@ -920,8 +933,8 @@ const styles = StyleSheet.create({
   },
   bottomDeck: {
     paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xxl,
     gap: spacing.sm,
   },
   shutterDeck: {

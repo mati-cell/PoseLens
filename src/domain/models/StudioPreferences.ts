@@ -11,7 +11,7 @@ export interface StudioPreferences {
 }
 
 export const DEFAULT_STUDIO_PREFERENCES: StudioPreferences = Object.freeze({
-  voiceEnabled: true,
+  voiceEnabled: false,
   showGrid: true,
   timerSeconds: 0,
   burstCount: 4,

@@ -1,6 +1,7 @@
 import { DomainError } from '@domain/errors/DomainError';
 
 export const DEFAULT_MAX_IMAGE_EDGE_PX = 1024;
+export const FAST_COACH_MAX_IMAGE_EDGE_PX = 512;
 export const DEFAULT_JPEG_QUALITY = 0.8;
 
 export interface TargetImageDimensions {

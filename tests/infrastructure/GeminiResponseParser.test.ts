@@ -30,6 +30,29 @@ describe('GeminiResponseParser', () => {
       expect(parsed.instruction).toBe('Perfecto, dispara ahora.');
     });
 
+    it('parses optional cameraAdjustment recommendations from Gemini feedback', () => {
+      const raw = JSON.stringify({
+        instruction: 'Acerca un poco el encuadre.',
+        urgency: 'ADJUST',
+        confidenceScore: 0.91,
+        cameraAdjustment: {
+          recommendedZoom: 0.25,
+          recommendedSoftLight: true,
+          recommendedSoftLightIntensity: 0.75,
+          lightingNote: 'Luz plana: activa Soft Light al 75% y usa zoom 2x.',
+        },
+      });
+
+      const parsed = GeminiResponseParser.parseCoachingFeedback(raw, 1_700_000_000_000);
+
+      expect(parsed.cameraAdjustment).toEqual({
+        recommendedZoom: 0.25,
+        recommendedSoftLight: true,
+        recommendedSoftLightIntensity: 0.75,
+        lightingNote: 'Luz plana: activa Soft Light al 75% y usa zoom 2x.',
+      });
+    });
+
     it('throws InfrastructureError on malformed JSON or invalid urgency', () => {
       expect(() =>
         GeminiResponseParser.parseCoachingFeedback('not-json', 1_700_000_000_000),

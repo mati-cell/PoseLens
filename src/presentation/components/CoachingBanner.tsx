@@ -56,6 +56,9 @@ export function CoachingBanner({
               {URGENCY_LABELS[feedback.urgency]}
             </Text>
             <Text style={styles.instructionText}>{feedback.instruction}</Text>
+            {feedback.cameraAdjustment?.lightingNote ? (
+              <Text style={styles.lightingNoteText}>{feedback.cameraAdjustment.lightingNote}</Text>
+            ) : null}
           </View>
         ) : (
           <Text style={styles.statusText}>
@@ -111,6 +114,11 @@ const styles = StyleSheet.create({
   instructionText: {
     ...typography.body,
     color: colors.textPrimary,
+  },
+  lightingNoteText: {
+    ...typography.caption,
+    color: colors.success,
+    marginTop: 2,
   },
   statusText: {
     ...typography.body,

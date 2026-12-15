@@ -29,6 +29,7 @@ export function CameraStudioContainer({
 }: CameraStudioContainerProps): React.JSX.Element {
   const [permission, requestPermission] = useCameraPermissions();
   const [facing, setFacing] = useState<CameraType>('front');
+  const [zoom, setZoom] = useState(0);
   const [initialPreferences, setInitialPreferences] = useState<StudioPreferences | null>(null);
   const [sessionHistory, setSessionHistory] = useState<readonly CurationSessionRecord[]>([]);
   const cameraRef = useRef<CameraView | null>(null);
@@ -139,7 +140,12 @@ export function CameraStudioContainer({
   const renderViewfinder = useCallback(
     () => (
       <View style={StyleSheet.absoluteFillObject}>
-        <CameraView ref={cameraRef} style={StyleSheet.absoluteFillObject} facing={facing} />
+        <CameraView
+          ref={cameraRef}
+          style={StyleSheet.absoluteFillObject}
+          facing={facing}
+          zoom={zoom}
+        />
         <Pressable
           onPress={() => setFacing((prev) => (prev === 'front' ? 'back' : 'front'))}
           accessibilityRole="button"
@@ -152,7 +158,7 @@ export function CameraStudioContainer({
         </Pressable>
       </View>
     ),
-    [facing],
+    [facing, zoom],
   );
 
   if (!permission || !initialPreferences) {
@@ -188,6 +194,7 @@ export function CameraStudioContainer({
       curateBurstUseCase={container.curateBurstUseCase}
       renderViewfinder={renderViewfinder}
       onSoftLightChange={handleSoftLightChange}
+      onZoomChange={setZoom}
       onHapticCue={handleHapticCue}
       initialPreferences={initialPreferences}
       onPreferencesChange={handlePreferencesChange}

@@ -1,4 +1,5 @@
 import {
+  type CameraAdjustmentSuggestion,
   CURATED_SHOT_CATEGORIES,
   type CoachingFeedback,
   type CoachingUrgency,
@@ -28,6 +29,40 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function parseCameraAdjustment(raw: unknown): CameraAdjustmentSuggestion | undefined {
+  if (!isRecord(raw)) {
+    return undefined;
+  }
+
+  const {
+    recommendedZoom,
+    recommendedSoftLight,
+    recommendedSoftLightIntensity,
+    lightingNote,
+  } = raw;
+
+  if (typeof lightingNote !== 'string' || lightingNote.trim().length === 0) {
+    return undefined;
+  }
+
+  return {
+    ...(typeof recommendedZoom === 'number' &&
+    Number.isFinite(recommendedZoom) &&
+    recommendedZoom >= 0 &&
+    recommendedZoom <= 1
+      ? { recommendedZoom }
+      : {}),
+    ...(typeof recommendedSoftLight === 'boolean' ? { recommendedSoftLight } : {}),
+    ...(typeof recommendedSoftLightIntensity === 'number' &&
+    Number.isFinite(recommendedSoftLightIntensity) &&
+    recommendedSoftLightIntensity >= 0 &&
+    recommendedSoftLightIntensity <= 1
+      ? { recommendedSoftLightIntensity }
+      : {}),
+    lightingNote: lightingNote.trim(),
+  };
+}
+
 export const GeminiResponseParser = {
   parseCoachingFeedback(rawText: string, issuedAtEpochMs: number): CoachingFeedback {
     const parsed = parseJson(rawText);
@@ -38,7 +73,7 @@ export const GeminiResponseParser = {
       );
     }
 
-    const { instruction, urgency, confidenceScore } = parsed;
+    const { instruction, urgency, confidenceScore, cameraAdjustment } = parsed;
 
     if (typeof instruction !== 'string' || instruction.trim().length === 0) {
       throw new InfrastructureError(
@@ -66,11 +101,14 @@ export const GeminiResponseParser = {
       );
     }
 
+    const parsedAdjustment = parseCameraAdjustment(cameraAdjustment);
+
     return {
       instruction: instruction.trim(),
       urgency: urgency as CoachingUrgency,
       confidenceScore,
       issuedAtEpochMs,
+      ...(parsedAdjustment ? { cameraAdjustment: parsedAdjustment } : {}),
     };
   },
 

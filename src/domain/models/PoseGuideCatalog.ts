@@ -5,6 +5,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     id: 'portrait-thirds',
     title: 'Retrato clásico',
     category: 'PORTRAIT',
+    overlayKey: 'portrait_classic',
     framingHint: 'Alinea los ojos en el tercio superior e inclina el mentón levemente hacia abajo.',
     landmarks: [
       { x: 0.5, y: 0.28, label: 'crown' },
@@ -23,6 +24,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     id: 'portrait-over-shoulder',
     title: 'Sobre el hombro',
     category: 'PORTRAIT',
+    overlayKey: 'portrait_classic',
     framingHint: 'Gira el torso 45° y mira hacia la lente por encima del hombro cercano.',
     landmarks: [
       { x: 0.54, y: 0.31, label: 'eye-line' },
@@ -38,6 +40,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     id: 'selfie-soft-angle',
     title: 'Selfie angular',
     category: 'SELFIE',
+    overlayKey: 'selfie_angle',
     framingHint: 'Eleva la cámara 15° sobre la línea de los ojos y gira el rostro un cuarto.',
     landmarks: [
       { x: 0.48, y: 0.32, label: 'eye-line' },
@@ -56,6 +59,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     id: 'selfie-golden-angle',
     title: 'Selfie luz lateral',
     category: 'SELFIE',
+    overlayKey: 'selfie_angle',
     framingHint: 'Orienta la mejilla hacia la fuente de luz y deja espacio libre hacia donde miras.',
     landmarks: [
       { x: 0.4, y: 0.35, label: 'eye-line' },
@@ -69,8 +73,9 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
   },
   {
     id: 'solo-editorial',
-    title: 'Plano medio editorial',
+    title: 'Caminata editorial',
     category: 'SOLO',
+    overlayKey: 'walking_editorial',
     framingHint: 'Deja aire sobre la cabeza y adelanta un hombro para generar profundidad.',
     landmarks: [
       { x: 0.5, y: 0.22, label: 'crown' },
@@ -92,6 +97,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     id: 'mirror-classic',
     title: 'Espejo clásico',
     category: 'MIRROR',
+    overlayKey: 'mirror_classic',
     framingHint: 'Sostén el teléfono a la altura del pecho, sin cubrir el rostro, y adelanta una pierna.',
     landmarks: [
       { x: 0.5, y: 0.24, label: 'head' },
@@ -113,6 +119,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     id: 'mirror-seated',
     title: 'Espejo sentado',
     category: 'MIRROR',
+    overlayKey: 'seated_relaxed',
     framingHint: 'Inclina el torso hacia un costado y apoya el codo libre sobre la rodilla.',
     landmarks: [
       { x: 0.48, y: 0.27, label: 'head' },
@@ -131,6 +138,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     id: 'seated-relaxed',
     title: 'Sentado natural',
     category: 'SEATED',
+    overlayKey: 'seated_relaxed',
     framingHint: 'Mantén la espalda erguida, gira las rodillas 30° y apoya una mano relajada.',
     landmarks: [
       { x: 0.48, y: 0.25, label: 'head' },
@@ -150,6 +158,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     id: 'seated-editorial',
     title: 'Sentado editorial',
     category: 'SEATED',
+    overlayKey: 'seated_relaxed',
     framingHint: 'Adelanta un hombro hacia la cámara y deja espacio aireado sobre la cabeza.',
     landmarks: [
       { x: 0.52, y: 0.23, label: 'head' },
@@ -166,6 +175,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     id: 'couple-close',
     title: 'Dúo cercano',
     category: 'COUPLE',
+    overlayKey: 'couple_close',
     framingHint: 'Mantengan ambas miradas a la misma altura y acerquen los hombros al centro.',
     landmarks: [
       { x: 0.37, y: 0.34, label: 'subject-a-eyes' },
@@ -183,6 +193,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     id: 'couple-walking',
     title: 'Dúo en movimiento',
     category: 'COUPLE',
+    overlayKey: 'walking_editorial',
     framingHint: 'Caminen despacio hacia el frente manteniendo un paso natural y relajado.',
     landmarks: [
       { x: 0.35, y: 0.26, label: 'subject-a-head' },

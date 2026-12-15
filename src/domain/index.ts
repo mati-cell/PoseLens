@@ -23,6 +23,7 @@ export {
 } from './validation/CaptureTimerPolicy';
 export { CurationPolicy, MAX_POST_PICKS } from './validation/CurationPolicy';
 export { type BurstCurationMetrics, CurationStats } from './validation/CurationStats';
+export { type ShotComparisonPair, ShotComparisonPolicy } from './validation/ShotComparisonPolicy';
 export {
   DEFAULT_JPEG_QUALITY,
   DEFAULT_MAX_IMAGE_EDGE_PX,

@@ -1,6 +1,7 @@
 export { BurstCurationSheet, type BurstCurationSheetProps } from './components/BurstCurationSheet';
 export { CoachingBanner, type CoachingBannerProps } from './components/CoachingBanner';
 export { PoseOverlayCanvas, type PoseOverlayCanvasProps } from './components/PoseOverlayCanvas';
+export { ShotComparisonCard, type ShotComparisonCardProps } from './components/ShotComparisonCard';
 export { SoftLightOverlay, type SoftLightOverlayProps } from './components/SoftLightOverlay';
 export {
   CameraStudioContainer,

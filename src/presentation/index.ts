@@ -4,6 +4,10 @@ export { PoseOverlayCanvas, type PoseOverlayCanvasProps } from './components/Pos
 export { ShotComparisonCard, type ShotComparisonCardProps } from './components/ShotComparisonCard';
 export { SoftLightOverlay, type SoftLightOverlayProps } from './components/SoftLightOverlay';
 export {
+  StudioOnboardingModal,
+  type StudioOnboardingModalProps,
+} from './components/StudioOnboardingModal';
+export {
   CameraStudioContainer,
   type CameraStudioContainerProps,
 } from './screens/CameraStudioContainer';

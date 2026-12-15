@@ -24,6 +24,7 @@ import { BurstCurationSheet } from '@presentation/components/BurstCurationSheet'
 import { CoachingBanner } from '@presentation/components/CoachingBanner';
 import { PoseOverlayCanvas } from '@presentation/components/PoseOverlayCanvas';
 import { SoftLightOverlay } from '@presentation/components/SoftLightOverlay';
+import { StudioOnboardingModal } from '@presentation/components/StudioOnboardingModal';
 import {
   colors,
   MIN_TOUCH_TARGET_DP,
@@ -105,6 +106,12 @@ export function StudioScreen({
   );
   const [liveCoachActive, setLiveCoachActive] = useState(false);
   const [burstCount, setBurstCount] = useState<number>(initialPreferences.burstCount);
+  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean>(
+    initialPreferences.hasCompletedOnboarding,
+  );
+  const [onboardingVisible, setOnboardingVisible] = useState<boolean>(
+    !initialPreferences.hasCompletedOnboarding,
+  );
   const [countdownRemaining, setCountdownRemaining] = useState<number | null>(null);
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -189,8 +196,9 @@ export function StudioScreen({
       showGrid,
       timerSeconds,
       burstCount,
+      hasCompletedOnboarding,
     });
-  }, [burstCount, onPreferencesChange, showGrid, timerSeconds, voiceEnabled]);
+  }, [burstCount, hasCompletedOnboarding, onPreferencesChange, showGrid, timerSeconds, voiceEnabled]);
 
   const cancelCountdown = useCallback(() => {
     if (countdownTimerRef.current !== null) {
@@ -328,6 +336,15 @@ export function StudioScreen({
         <View style={styles.header}>
           <Text style={styles.title}>PoseLens</Text>
           <View style={styles.headerControls}>
+            <Pressable
+              onPress={() => setOnboardingVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Guía rápida de PoseLens"
+              style={({ pressed }) => [styles.controlChip, pressed && styles.pressed]}
+            >
+              <Text style={styles.controlChipText}>Guía</Text>
+            </Pressable>
+
             <Pressable
               onPress={() => {
                 setTimerSeconds((prev) => CaptureTimerPolicy.nextOption(prev));
@@ -607,6 +624,14 @@ export function StudioScreen({
           onCleanDeletedShots={() => void handleCleanDeletedShots()}
         />
       </ScrollView>
+
+      <StudioOnboardingModal
+        visible={onboardingVisible}
+        onComplete={() => {
+          setOnboardingVisible(false);
+          setHasCompletedOnboarding(true);
+        }}
+      />
     </SafeAreaView>
   );
 }

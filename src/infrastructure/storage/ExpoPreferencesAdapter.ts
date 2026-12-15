@@ -48,6 +48,10 @@ export class ExpoPreferencesAdapter implements PreferencesPort {
           typeof parsed['burstCount'] === 'number'
             ? parsed['burstCount']
             : DEFAULT_STUDIO_PREFERENCES.burstCount,
+        hasCompletedOnboarding:
+          typeof parsed['hasCompletedOnboarding'] === 'boolean'
+            ? parsed['hasCompletedOnboarding']
+            : DEFAULT_STUDIO_PREFERENCES.hasCompletedOnboarding,
       };
     } catch {
       return DEFAULT_STUDIO_PREFERENCES;

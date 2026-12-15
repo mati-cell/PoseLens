@@ -37,6 +37,7 @@ describe('ExpoPreferencesAdapter', () => {
       showGrid: true,
       timerSeconds: 5,
       burstCount: 4,
+      hasCompletedOnboarding: false,
     });
   });
 
@@ -64,6 +65,7 @@ describe('ExpoPreferencesAdapter', () => {
       showGrid: false,
       timerSeconds: 10,
       burstCount: 6,
+      hasCompletedOnboarding: true,
     });
 
     expect(driver.writeJson).toHaveBeenCalledTimes(1);

@@ -11,6 +11,7 @@ describe('ManageStudioPreferencesUseCase', () => {
         showGrid: true,
         timerSeconds: 99,
         burstCount: 15,
+        hasCompletedOnboarding: true,
       }),
       save: vi.fn().mockResolvedValue(undefined),
     };
@@ -22,6 +23,7 @@ describe('ManageStudioPreferencesUseCase', () => {
     expect(loaded.showGrid).toBe(true);
     expect(loaded.timerSeconds).toBe(0);
     expect(loaded.burstCount).toBe(10);
+    expect(loaded.hasCompletedOnboarding).toBe(true);
   });
 
   it('normalizes and persists preferences via PreferencesPort', async () => {

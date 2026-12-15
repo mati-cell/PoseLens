@@ -1,7 +1,15 @@
-import React from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import type { CurateBurstSummary } from '@application/index';
-import type { CuratedShotCategory, CuratedShotResult } from '@domain/index';
+import type { CuratedShotCategory, CuratedShotResult, ShotCandidate } from '@domain/index';
 import {
   colors,
   MIN_TOUCH_TARGET_DP,
@@ -10,11 +18,15 @@ import {
   typography,
 } from '@presentation/theme/tokens';
 
+export type CurationFilter = 'ALL' | CuratedShotCategory;
+
 export interface BurstCurationSheetProps {
   readonly summary: CurateBurstSummary | null;
+  readonly shotsById?: Readonly<Record<string, ShotCandidate>>;
   readonly isCurating: boolean;
   readonly errorMessage: string | null;
   readonly onRetry?: () => void;
+  readonly onDiscardShot?: (shotId: string, uri: string) => void;
 }
 
 const CATEGORY_LABELS: Record<CuratedShotCategory, string> = {
@@ -22,6 +34,13 @@ const CATEGORY_LABELS: Record<CuratedShotCategory, string> = {
   KEEP: 'Conservar',
   DELETE: 'Descartar',
 };
+
+const FILTER_TABS: readonly { readonly id: CurationFilter; readonly label: string }[] = [
+  { id: 'ALL', label: 'Todas' },
+  { id: 'POST', label: 'Publicar' },
+  { id: 'KEEP', label: 'Conservar' },
+  { id: 'DELETE', label: 'Descartar' },
+];
 
 function resolveCategoryColor(category: CuratedShotCategory): string {
   if (category === 'POST') {
@@ -33,31 +52,79 @@ function resolveCategoryColor(category: CuratedShotCategory): string {
   return colors.danger;
 }
 
-function CuratedShotRow({ item }: { readonly item: CuratedShotResult }): React.JSX.Element {
+interface CuratedShotRowProps {
+  readonly item: CuratedShotResult;
+  readonly candidate: ShotCandidate | undefined;
+  readonly onDiscardShot: ((shotId: string, uri: string) => void) | undefined;
+}
+
+function CuratedShotRow({
+  item,
+  candidate,
+  onDiscardShot,
+}: CuratedShotRowProps): React.JSX.Element {
   const badgeColor = resolveCategoryColor(item.category);
 
   return (
     <View style={styles.card}>
-      <View style={styles.cardHeader}>
-        <View style={[styles.categoryBadge, { borderColor: badgeColor }]}>
-          <Text style={[styles.categoryText, { color: badgeColor }]}>
-            {CATEGORY_LABELS[item.category]}
-          </Text>
+      <View style={styles.cardBody}>
+        {candidate ? (
+          <Image
+            source={{ uri: candidate.uri }}
+            style={styles.thumbnail}
+            accessibilityLabel={`Vista previa de ${item.shotId}`}
+          />
+        ) : null}
+
+        <View style={styles.cardDetails}>
+          <View style={styles.cardHeader}>
+            <View style={[styles.categoryBadge, { borderColor: badgeColor }]}>
+              <Text style={[styles.categoryText, { color: badgeColor }]}>
+                {CATEGORY_LABELS[item.category]}
+              </Text>
+            </View>
+            <Text style={styles.scoreText}>{item.score}/100</Text>
+          </View>
+
+          <Text style={styles.shotIdText}>{item.shotId}</Text>
+          <Text style={styles.rationaleText}>{item.rationale}</Text>
+
+          {candidate && onDiscardShot ? (
+            <Pressable
+              onPress={() => onDiscardShot(item.shotId, candidate.uri)}
+              accessibilityRole="button"
+              accessibilityLabel={`Eliminar ${item.shotId}`}
+              style={({ pressed }) => [styles.discardButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.discardButtonText}>Eliminar toma</Text>
+            </Pressable>
+          ) : null}
         </View>
-        <Text style={styles.scoreText}>{item.score}/100</Text>
       </View>
-      <Text style={styles.shotIdText}>{item.shotId}</Text>
-      <Text style={styles.rationaleText}>{item.rationale}</Text>
     </View>
   );
 }
 
 export function BurstCurationSheet({
   summary,
+  shotsById,
   isCurating,
   errorMessage,
   onRetry,
+  onDiscardShot,
 }: BurstCurationSheetProps): React.JSX.Element {
+  const [filter, setFilter] = useState<CurationFilter>('ALL');
+
+  const filteredResults = useMemo(() => {
+    if (!summary) {
+      return [];
+    }
+    if (filter === 'ALL') {
+      return summary.results;
+    }
+    return summary.results.filter((item) => item.category === filter);
+  }, [filter, summary]);
+
   if (isCurating) {
     return (
       <View style={styles.stateBox}>
@@ -104,11 +171,45 @@ export function BurstCurationSheet({
         </Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
-        {summary.results.map((item) => (
-          <CuratedShotRow key={item.shotId} item={item} />
-        ))}
-      </ScrollView>
+      <View style={styles.filterRow}>
+        {FILTER_TABS.map((tab) => {
+          const selected = filter === tab.id;
+          return (
+            <Pressable
+              key={tab.id}
+              onPress={() => setFilter(tab.id)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              style={({ pressed }) => [
+                styles.filterTab,
+                selected && styles.filterTabActive,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={[styles.filterTabText, selected && styles.filterTabTextActive]}>
+                {tab.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {filteredResults.length === 0 ? (
+        <View style={styles.stateBox}>
+          <Text style={styles.stateText}>No hay tomas en esta categoría.</Text>
+        </View>
+      ) : (
+        <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
+          {filteredResults.map((item) => (
+            <CuratedShotRow
+              key={item.shotId}
+              item={item}
+              candidate={shotsById?.[item.shotId]}
+              onDiscardShot={onDiscardShot}
+            />
+          ))}
+        </ScrollView>
+      )}
     </View>
   );
 }
@@ -131,6 +232,31 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.textSecondary,
   },
+  filterRow: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  filterTab: {
+    flex: 1,
+    minHeight: MIN_TOUCH_TARGET_DP,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  filterTabActive: {
+    borderColor: colors.accent,
+    backgroundColor: colors.surfaceElevated,
+  },
+  filterTabText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  filterTabTextActive: {
+    color: colors.accent,
+  },
   list: {
     gap: spacing.sm,
   },
@@ -140,6 +266,19 @@ const styles = StyleSheet.create({
     borderColor: colors.borderSubtle,
     borderRadius: radii.md,
     padding: spacing.md,
+  },
+  cardBody: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  thumbnail: {
+    width: 72,
+    height: 96,
+    borderRadius: radii.sm,
+    backgroundColor: colors.surfaceElevated,
+  },
+  cardDetails: {
+    flex: 1,
     gap: spacing.xs,
   },
   cardHeader: {
@@ -167,6 +306,20 @@ const styles = StyleSheet.create({
   rationaleText: {
     ...typography.body,
     color: colors.textPrimary,
+  },
+  discardButton: {
+    alignSelf: 'flex-start',
+    minHeight: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.md,
+    marginTop: spacing.xs,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    justifyContent: 'center',
+  },
+  discardButtonText: {
+    ...typography.caption,
+    color: colors.danger,
   },
   stateBox: {
     backgroundColor: colors.surface,

@@ -6,6 +6,7 @@ export { PoseGuideCatalog } from './models/PoseGuideCatalog';
 export type { CuratedShotResult, ShotCandidate } from './models/ShotCandidate';
 export type { SoftLightConfig, SoftLightPreset } from './models/SoftLightConfig';
 export type { PhotoCuratorPort } from './ports/PhotoCuratorPort';
+export type { PhotoLibraryPort } from './ports/PhotoLibraryPort';
 export type { AnalyzeFrameInput, PoseCoachPort } from './ports/PoseCoachPort';
 export type { VoiceGuidancePort } from './ports/VoiceGuidancePort';
 export { BurstValidator, MAX_BURST_SHOTS, MIN_BURST_SHOTS } from './validation/BurstValidator';

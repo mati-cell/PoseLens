@@ -1,10 +1,18 @@
-import { CoachPoseSessionUseCase, CurateBurstUseCase } from '@application/index';
+import {
+  CoachPoseSessionUseCase,
+  CurateBurstUseCase,
+  ManageCuratedShotUseCase,
+} from '@application/index';
 import {
   createExpoBrightnessDriver,
   ExpoSoftLightBrightnessAdapter,
 } from '@infrastructure/camera/ExpoSoftLightBrightnessAdapter';
 import { GeminiPhotoCuratorAdapter } from '@infrastructure/gemini/GeminiPhotoCuratorAdapter';
 import { GeminiPoseCoachAdapter } from '@infrastructure/gemini/GeminiPoseCoachAdapter';
+import {
+  createExpoFileDeletionDriver,
+  ExpoFilePhotoLibraryAdapter,
+} from '@infrastructure/media/ExpoFilePhotoLibraryAdapter';
 import {
   createExpoImageManipulatorDriver,
   ExpoImageNormalizerAdapter,
@@ -17,6 +25,7 @@ import {
 export interface PoseLensContainer {
   readonly coachUseCase: CoachPoseSessionUseCase;
   readonly curateBurstUseCase: CurateBurstUseCase;
+  readonly manageShotUseCase: ManageCuratedShotUseCase;
   readonly imageNormalizer: ExpoImageNormalizerAdapter;
   readonly brightnessAdapter: ExpoSoftLightBrightnessAdapter;
 }
@@ -30,6 +39,7 @@ export function createPoseLensContainer(options: CreateContainerOptions): PoseLe
   const imageNormalizer = new ExpoImageNormalizerAdapter(createExpoImageManipulatorDriver());
   const voiceGuidance = new ExpoVoiceGuidanceAdapter(createExpoSpeechDriver());
   const brightnessAdapter = new ExpoSoftLightBrightnessAdapter(createExpoBrightnessDriver());
+  const photoLibrary = new ExpoFilePhotoLibraryAdapter(createExpoFileDeletionDriver());
 
   const clientConfig =
     options.geminiModel === undefined
@@ -45,6 +55,7 @@ export function createPoseLensContainer(options: CreateContainerOptions): PoseLe
   return {
     coachUseCase: new CoachPoseSessionUseCase(poseCoach, voiceGuidance),
     curateBurstUseCase: new CurateBurstUseCase(photoCurator),
+    manageShotUseCase: new ManageCuratedShotUseCase(photoLibrary),
     imageNormalizer,
     brightnessAdapter,
   };

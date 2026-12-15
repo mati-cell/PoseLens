@@ -127,6 +127,7 @@ export function CameraStudioContainer({
       onSoftLightChange={handleSoftLightChange}
       onCaptureFrameRequest={captureNormalizedFrame}
       onCaptureBurstRequest={captureBurst}
+      onDiscardShotRequest={(uri) => container.manageShotUseCase.discardShot(uri)}
     />
   );
 }

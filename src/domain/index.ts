@@ -5,6 +5,7 @@ export type { PoseCategory, PoseGuide, PoseLandmark } from './models/PoseGuide';
 export { PoseGuideCatalog } from './models/PoseGuideCatalog';
 export type { CuratedShotResult, ShotCandidate } from './models/ShotCandidate';
 export type { SoftLightConfig, SoftLightPreset } from './models/SoftLightConfig';
+export type { HapticsPort } from './ports/HapticsPort';
 export type { PhotoCuratorPort } from './ports/PhotoCuratorPort';
 export type { PhotoLibraryPort } from './ports/PhotoLibraryPort';
 export type { AnalyzeFrameInput, PoseCoachPort } from './ports/PoseCoachPort';

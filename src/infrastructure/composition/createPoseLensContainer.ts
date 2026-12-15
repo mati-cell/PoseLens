@@ -10,6 +10,10 @@ import {
 import { GeminiPhotoCuratorAdapter } from '@infrastructure/gemini/GeminiPhotoCuratorAdapter';
 import { GeminiPoseCoachAdapter } from '@infrastructure/gemini/GeminiPoseCoachAdapter';
 import {
+  createExpoHapticsDriver,
+  ExpoHapticsAdapter,
+} from '@infrastructure/haptics/ExpoHapticsAdapter';
+import {
   createExpoFileDeletionDriver,
   createExpoMediaLibraryDriver,
   ExpoFilePhotoLibraryAdapter,
@@ -29,6 +33,7 @@ export interface PoseLensContainer {
   readonly manageShotUseCase: ManageCuratedShotUseCase;
   readonly imageNormalizer: ExpoImageNormalizerAdapter;
   readonly brightnessAdapter: ExpoSoftLightBrightnessAdapter;
+  readonly hapticsAdapter: ExpoHapticsAdapter;
 }
 
 export interface CreateContainerOptions {
@@ -40,6 +45,7 @@ export function createPoseLensContainer(options: CreateContainerOptions): PoseLe
   const imageNormalizer = new ExpoImageNormalizerAdapter(createExpoImageManipulatorDriver());
   const voiceGuidance = new ExpoVoiceGuidanceAdapter(createExpoSpeechDriver());
   const brightnessAdapter = new ExpoSoftLightBrightnessAdapter(createExpoBrightnessDriver());
+  const hapticsAdapter = new ExpoHapticsAdapter(createExpoHapticsDriver());
   const photoLibrary = new ExpoFilePhotoLibraryAdapter(
     createExpoFileDeletionDriver(),
     createExpoMediaLibraryDriver(),
@@ -62,5 +68,6 @@ export function createPoseLensContainer(options: CreateContainerOptions): PoseLe
     manageShotUseCase: new ManageCuratedShotUseCase(photoLibrary),
     imageNormalizer,
     brightnessAdapter,
+    hapticsAdapter,
   };
 }

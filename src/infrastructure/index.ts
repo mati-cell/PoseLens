@@ -8,6 +8,11 @@ export {
   createPoseLensContainer,
   type PoseLensContainer,
 } from './composition/createPoseLensContainer';
+export {
+  createExpoHapticsDriver,
+  ExpoHapticsAdapter,
+  type HapticsDriver,
+} from './haptics/ExpoHapticsAdapter';
 export { InfrastructureError } from './errors/InfrastructureError';
 export { DEFAULT_GEMINI_MODEL, GeminiHttpClient, type GeminiClientOptions } from './gemini/GeminiHttpClient';
 export {

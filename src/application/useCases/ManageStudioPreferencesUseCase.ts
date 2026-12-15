@@ -17,6 +17,7 @@ function sanitizePreferences(prefs: StudioPreferences): StudioPreferences {
     timerSeconds: CaptureTimerPolicy.normalize(prefs.timerSeconds),
     burstCount: clampBurstCount(prefs.burstCount),
     hasCompletedOnboarding: Boolean(prefs.hasCompletedOnboarding),
+    subjectGender: prefs.subjectGender === 'FEMALE' ? 'FEMALE' : 'MALE',
   });
 }
 

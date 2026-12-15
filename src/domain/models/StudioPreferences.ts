@@ -1,3 +1,4 @@
+import type { PoseSubjectGender } from '@domain/models/PoseGuide';
 import type { CaptureTimerSeconds } from '@domain/validation/CaptureTimerPolicy';
 
 export interface StudioPreferences {
@@ -6,6 +7,7 @@ export interface StudioPreferences {
   readonly timerSeconds: CaptureTimerSeconds;
   readonly burstCount: number;
   readonly hasCompletedOnboarding: boolean;
+  readonly subjectGender: PoseSubjectGender;
 }
 
 export const DEFAULT_STUDIO_PREFERENCES: StudioPreferences = Object.freeze({
@@ -14,4 +16,5 @@ export const DEFAULT_STUDIO_PREFERENCES: StudioPreferences = Object.freeze({
   timerSeconds: 0,
   burstCount: 4,
   hasCompletedOnboarding: false,
+  subjectGender: 'MALE',
 });

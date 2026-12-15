@@ -12,6 +12,7 @@ describe('ManageStudioPreferencesUseCase', () => {
         timerSeconds: 99,
         burstCount: 15,
         hasCompletedOnboarding: true,
+        subjectGender: 'MALE',
       }),
       save: vi.fn().mockResolvedValue(undefined),
     };
@@ -24,6 +25,7 @@ describe('ManageStudioPreferencesUseCase', () => {
     expect(loaded.timerSeconds).toBe(0);
     expect(loaded.burstCount).toBe(10);
     expect(loaded.hasCompletedOnboarding).toBe(true);
+    expect(loaded.subjectGender).toBe('MALE');
   });
 
   it('normalizes and persists preferences via PreferencesPort', async () => {

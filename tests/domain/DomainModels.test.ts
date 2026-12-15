@@ -16,6 +16,7 @@ describe('Domain Models', () => {
       id: 'portrait-rule-of-thirds',
       title: 'Portrait Rule of Thirds',
       category: 'PORTRAIT',
+      subjectGender: 'MALE',
       overlayKey: 'portrait_classic',
       framingHint: 'Align eyes along the upper third line and tilt chin slightly down.',
       landmarks: [

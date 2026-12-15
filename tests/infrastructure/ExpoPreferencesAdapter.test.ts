@@ -38,6 +38,7 @@ describe('ExpoPreferencesAdapter', () => {
       timerSeconds: 5,
       burstCount: 4,
       hasCompletedOnboarding: false,
+      subjectGender: 'MALE',
     });
   });
 
@@ -66,6 +67,7 @@ describe('ExpoPreferencesAdapter', () => {
       timerSeconds: 10,
       burstCount: 6,
       hasCompletedOnboarding: true,
+      subjectGender: 'FEMALE',
     });
 
     expect(driver.writeJson).toHaveBeenCalledTimes(1);

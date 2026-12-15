@@ -9,7 +9,12 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { type PoseCategory, type PoseGuide, PoseGuideCatalog } from '@domain/index';
+import {
+  type PoseCategory,
+  type PoseGuide,
+  PoseGuideCatalog,
+  type PoseSubjectGender,
+} from '@domain/index';
 import { POSE_OVERLAY_ASSETS } from '@presentation/assets/poseOverlays';
 import {
   colors,
@@ -22,6 +27,8 @@ import {
 export interface PosePickerModalProps {
   readonly visible: boolean;
   readonly activeGuide: PoseGuide | null;
+  readonly subjectGender: PoseSubjectGender;
+  readonly onChangeSubjectGender: (gender: PoseSubjectGender) => void;
   readonly onSelectGuide: (guide: PoseGuide | null) => void;
   readonly onClose: () => void;
 }
@@ -39,6 +46,8 @@ const POSE_CATEGORIES: readonly { readonly id: 'ALL' | PoseCategory; readonly la
 export function PosePickerModal({
   visible,
   activeGuide,
+  subjectGender,
+  onChangeSubjectGender,
   onSelectGuide,
   onClose,
 }: PosePickerModalProps): React.JSX.Element {
@@ -46,10 +55,15 @@ export function PosePickerModal({
   const [searchQuery, setSearchQuery] = useState('');
   const [inspectedGuide, setInspectedGuide] = useState<PoseGuide | null>(null);
 
-  const allGuides = useMemo(() => PoseGuideCatalog.getAll(), []);
+  const genderGuides = useMemo(
+    () => PoseGuideCatalog.getByGender(subjectGender),
+    [subjectGender],
+  );
   const visibleGuides = useMemo(() => {
     const byCategory =
-      category === 'ALL' ? allGuides : PoseGuideCatalog.getByCategory(category);
+      category === 'ALL'
+        ? genderGuides
+        : genderGuides.filter((guide) => guide.category === category);
     const q = searchQuery.trim().toLowerCase();
     if (q.length === 0) {
       return byCategory;
@@ -58,7 +72,7 @@ export function PosePickerModal({
       (g) =>
         g.title.toLowerCase().includes(q) || g.framingHint.toLowerCase().includes(q),
     );
-  }, [allGuides, category, searchQuery]);
+  }, [category, genderGuides, searchQuery]);
 
   const handleClose = (): void => {
     setInspectedGuide(null);
@@ -106,6 +120,29 @@ export function PosePickerModal({
             </View>
           ) : (
             <>
+              <View style={styles.genderRow}>
+                {(['MALE', 'FEMALE'] as const).map((g) => {
+                  const selected = subjectGender === g;
+                  return (
+                    <Pressable
+                      key={g}
+                      onPress={() => onChangeSubjectGender(g)}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected }}
+                      style={({ pressed }) => [
+                        styles.genderBtn,
+                        selected && styles.genderBtnActive,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={[styles.genderText, selected && styles.genderTextActive]}>
+                        {g === 'MALE' ? 'Hombre' : 'Mujer'}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
               <TextInput
                 value={searchQuery}
                 onChangeText={setSearchQuery}
@@ -234,6 +271,31 @@ const styles = StyleSheet.create({
   },
   closeText: {
     ...typography.caption,
+    color: colors.accent,
+  },
+  genderRow: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  genderBtn: {
+    flex: 1,
+    minHeight: MIN_TOUCH_TARGET_DP,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  genderBtnActive: {
+    borderColor: colors.accent,
+    backgroundColor: colors.surfaceElevated,
+  },
+  genderText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  genderTextActive: {
     color: colors.accent,
   },
   searchInput: {

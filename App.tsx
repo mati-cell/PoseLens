@@ -6,8 +6,9 @@ import { CameraStudioContainer } from '@presentation/screens/CameraStudioContain
 import { colors, spacing, typography } from '@presentation/theme/tokens';
 
 export default function App(): React.JSX.Element {
-  const apiKey = process.env['EXPO_PUBLIC_GEMINI_API_KEY'] ?? '';
-  const model = process.env['EXPO_PUBLIC_GEMINI_MODEL'];
+  // Dot notation is required by babel-preset-expo for static EXPO_PUBLIC_* env inlining.
+  const apiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? '';
+  const model = process.env.EXPO_PUBLIC_GEMINI_MODEL;
 
   const containerResult = useMemo<{
     readonly container: PoseLensContainer | null;

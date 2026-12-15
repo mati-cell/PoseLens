@@ -371,7 +371,14 @@ export function StudioScreen({
             return (
               <Pressable
                 key={cat.id}
-                onPress={() => setSelectedCategory(cat.id)}
+                onPress={() => {
+                  setSelectedCategory(cat.id);
+                  const nextGuides =
+                    cat.id === 'ALL' ? guides : PoseGuideCatalog.getByCategory(cat.id);
+                  if (activeGuide && !nextGuides.some((g) => g.id === activeGuide.id)) {
+                    setActiveGuide(nextGuides[0] ?? null);
+                  }
+                }}
                 accessibilityRole="tab"
                 accessibilityState={{ selected }}
                 style={({ pressed }) => [

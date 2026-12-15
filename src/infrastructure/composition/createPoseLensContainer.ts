@@ -2,6 +2,7 @@ import {
   CoachPoseSessionUseCase,
   CurateBurstUseCase,
   ManageCuratedShotUseCase,
+  ManageStudioPreferencesUseCase,
 } from '@application/index';
 import {
   createExpoBrightnessDriver,
@@ -23,6 +24,10 @@ import {
   ExpoImageNormalizerAdapter,
 } from '@infrastructure/media/ExpoImageNormalizerAdapter';
 import {
+  createExpoPreferencesStorageDriver,
+  ExpoPreferencesAdapter,
+} from '@infrastructure/storage/ExpoPreferencesAdapter';
+import {
   createExpoSpeechDriver,
   ExpoVoiceGuidanceAdapter,
 } from '@infrastructure/voice/ExpoVoiceGuidanceAdapter';
@@ -31,6 +36,7 @@ export interface PoseLensContainer {
   readonly coachUseCase: CoachPoseSessionUseCase;
   readonly curateBurstUseCase: CurateBurstUseCase;
   readonly manageShotUseCase: ManageCuratedShotUseCase;
+  readonly preferencesUseCase: ManageStudioPreferencesUseCase;
   readonly imageNormalizer: ExpoImageNormalizerAdapter;
   readonly brightnessAdapter: ExpoSoftLightBrightnessAdapter;
   readonly hapticsAdapter: ExpoHapticsAdapter;
@@ -50,6 +56,7 @@ export function createPoseLensContainer(options: CreateContainerOptions): PoseLe
     createExpoFileDeletionDriver(),
     createExpoMediaLibraryDriver(),
   );
+  const preferencesAdapter = new ExpoPreferencesAdapter(createExpoPreferencesStorageDriver());
 
   const clientConfig =
     options.geminiModel === undefined
@@ -66,6 +73,7 @@ export function createPoseLensContainer(options: CreateContainerOptions): PoseLe
     coachUseCase: new CoachPoseSessionUseCase(poseCoach, voiceGuidance),
     curateBurstUseCase: new CurateBurstUseCase(photoCurator),
     manageShotUseCase: new ManageCuratedShotUseCase(photoLibrary),
+    preferencesUseCase: new ManageStudioPreferencesUseCase(preferencesAdapter),
     imageNormalizer,
     brightnessAdapter,
     hapticsAdapter,

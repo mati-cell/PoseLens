@@ -1,0 +1,35 @@
+import type { StudioPreferences } from '@domain/models/StudioPreferences';
+import type { PreferencesPort } from '@domain/ports/PreferencesPort';
+import { MAX_BURST_SHOTS, MIN_BURST_SHOTS } from '@domain/validation/BurstValidator';
+import { CaptureTimerPolicy } from '@domain/validation/CaptureTimerPolicy';
+
+function clampBurstCount(count: number): number {
+  if (!Number.isFinite(count)) {
+    return 4;
+  }
+  return Math.min(MAX_BURST_SHOTS, Math.max(MIN_BURST_SHOTS, Math.round(count)));
+}
+
+function sanitizePreferences(prefs: StudioPreferences): StudioPreferences {
+  return Object.freeze({
+    voiceEnabled: Boolean(prefs.voiceEnabled),
+    showGrid: Boolean(prefs.showGrid),
+    timerSeconds: CaptureTimerPolicy.normalize(prefs.timerSeconds),
+    burstCount: clampBurstCount(prefs.burstCount),
+  });
+}
+
+export class ManageStudioPreferencesUseCase {
+  constructor(private readonly preferencesPort: PreferencesPort) {}
+
+  async loadPreferences(): Promise<StudioPreferences> {
+    const raw = await this.preferencesPort.load();
+    return sanitizePreferences(raw);
+  }
+
+  async savePreferences(preferences: StudioPreferences): Promise<StudioPreferences> {
+    const sanitized = sanitizePreferences(preferences);
+    await this.preferencesPort.save(sanitized);
+    return sanitized;
+  }
+}

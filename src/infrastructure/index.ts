@@ -38,6 +38,11 @@ export {
   type NormalizeImageInput,
 } from './media/ExpoImageNormalizerAdapter';
 export {
+  createExpoPreferencesStorageDriver,
+  ExpoPreferencesAdapter,
+  type PreferencesStorageDriver,
+} from './storage/ExpoPreferencesAdapter';
+export {
   createExpoSpeechDriver,
   ExpoVoiceGuidanceAdapter,
   type SpeechDriver,

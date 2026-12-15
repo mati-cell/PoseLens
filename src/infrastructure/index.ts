@@ -1,3 +1,13 @@
+export {
+  type BrightnessDriver,
+  createExpoBrightnessDriver,
+  ExpoSoftLightBrightnessAdapter,
+} from './camera/ExpoSoftLightBrightnessAdapter';
+export {
+  type CreateContainerOptions,
+  createPoseLensContainer,
+  type PoseLensContainer,
+} from './composition/createPoseLensContainer';
 export { InfrastructureError } from './errors/InfrastructureError';
 export { DEFAULT_GEMINI_MODEL, GeminiHttpClient, type GeminiClientOptions } from './gemini/GeminiHttpClient';
 export {
@@ -7,4 +17,17 @@ export {
 } from './gemini/GeminiPhotoCuratorAdapter';
 export { GeminiPoseCoachAdapter, type GeminiPoseCoachOptions } from './gemini/GeminiPoseCoachAdapter';
 export { GeminiResponseParser } from './gemini/GeminiResponseParser';
+export {
+  createExpoImageManipulatorDriver,
+  ExpoImageNormalizerAdapter,
+  type ImageManipulatorDriver,
+  type ManipulatedImageResult,
+  type NormalizedImagePayload,
+  type NormalizeImageInput,
+} from './media/ExpoImageNormalizerAdapter';
+export {
+  createExpoSpeechDriver,
+  ExpoVoiceGuidanceAdapter,
+  type SpeechDriver,
+} from './voice/ExpoVoiceGuidanceAdapter';
 export { NoopVoiceGuidanceAdapter } from './voice/NoopVoiceGuidanceAdapter';

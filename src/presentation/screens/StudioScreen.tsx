@@ -49,12 +49,18 @@ import {
 const DEFAULT_COACH_POLL_INTERVAL_MS = 1800;
 const INTENSITY_STEP = 0.15;
 const BURST_COUNT_OPTIONS = [2, 4, 6, 8] as const;
+const ZOOM_OPTIONS = [
+  { label: '1×', value: 0 },
+  { label: '1.5×', value: 0.25 },
+  { label: '2×', value: 0.5 },
+] as const;
 
 export interface StudioScreenProps {
   readonly coachUseCase: CoachPoseSessionUseCase;
   readonly curateBurstUseCase: CurateBurstUseCase;
   readonly renderViewfinder?: () => React.ReactNode;
   readonly onSoftLightChange?: (config: SoftLightConfig) => void;
+  readonly onZoomChange?: (zoom: number) => void;
   readonly onHapticCue?: (kind: 'light' | 'success') => void;
   readonly initialPreferences?: StudioPreferences;
   readonly onPreferencesChange?: (preferences: StudioPreferences) => void;
@@ -84,6 +90,7 @@ export function StudioScreen({
   curateBurstUseCase,
   renderViewfinder,
   onSoftLightChange,
+  onZoomChange,
   onHapticCue,
   initialPreferences = DEFAULT_STUDIO_PREFERENCES,
   onPreferencesChange,
@@ -104,6 +111,8 @@ export function StudioScreen({
   const [softLight, setSoftLight] = useState<SoftLightConfig>(DEFAULT_SOFT_LIGHT_CONFIG);
   const [voiceEnabled, setVoiceEnabled] = useState(initialPreferences.voiceEnabled);
   const [showGrid, setShowGrid] = useState(initialPreferences.showGrid);
+  const [showPoseOverlay, setShowPoseOverlay] = useState(true);
+  const [zoom, setZoom] = useState(0);
   const [timerSeconds, setTimerSeconds] = useState<CaptureTimerSeconds>(
     initialPreferences.timerSeconds,
   );
@@ -230,6 +239,20 @@ export function StudioScreen({
 
       const result = await coachUseCase.execute(input);
       setFeedback(result);
+      if (result.cameraAdjustment) {
+        const adj = result.cameraAdjustment;
+        if (adj.recommendedZoom !== undefined) {
+          setZoom(adj.recommendedZoom);
+          onZoomChange?.(adj.recommendedZoom);
+        }
+        if (adj.recommendedSoftLight !== undefined) {
+          updateSoftLight((prev) => ({
+            ...prev,
+            enabled: adj.recommendedSoftLight ?? prev.enabled,
+            intensity: adj.recommendedSoftLightIntensity ?? prev.intensity,
+          }));
+        }
+      }
       if (result.urgency === 'CAPTURE_NOW') {
         onHapticCue?.('success');
       }
@@ -429,6 +452,21 @@ export function StudioScreen({
         </Pressable>
 
         <Pressable
+          onPress={() => setShowPoseOverlay((prev) => !prev)}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: showPoseOverlay }}
+          style={({ pressed }) => [
+            styles.chip,
+            showPoseOverlay && styles.chipActive,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={[styles.chipText, showPoseOverlay && styles.chipTextActive]}>
+            {showPoseOverlay ? 'Pose: Sí' : 'Pose'}
+          </Text>
+        </Pressable>
+
+        <Pressable
           onPress={() => setShowGrid((prev) => !prev)}
           accessibilityRole="switch"
           accessibilityState={{ checked: showGrid }}
@@ -461,8 +499,34 @@ export function StudioScreen({
       {/* Primary Camera-First Viewfinder */}
       <View style={styles.viewfinder}>
         {renderViewfinder ? renderViewfinder() : null}
-        <PoseOverlayCanvas guide={activeGuide} showGrid={showGrid} />
+        <PoseOverlayCanvas guide={activeGuide} showGrid={showGrid} showOverlay={showPoseOverlay} />
         <SoftLightOverlay config={softLight} />
+
+        <View style={styles.zoomBar}>
+          {ZOOM_OPTIONS.map((opt) => {
+            const selected = Math.abs(zoom - opt.value) < 0.05;
+            return (
+              <Pressable
+                key={opt.label}
+                onPress={() => {
+                  setZoom(opt.value);
+                  onZoomChange?.(opt.value);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                style={({ pressed }) => [
+                  styles.zoomChip,
+                  selected && styles.zoomChipActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.zoomText, selected && styles.zoomTextActive]}>
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
 
         {shutterFlashVisible ? <View pointerEvents="none" style={styles.shutterFlash} /> : null}
 
@@ -726,6 +790,37 @@ const styles = StyleSheet.create({
   shutterFlash: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(255, 255, 255, 0.72)',
+  },
+  zoomBar: {
+    position: 'absolute',
+    bottom: spacing.sm,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    backgroundColor: 'rgba(11, 13, 18, 0.76)',
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    padding: 4,
+    gap: 4,
+  },
+  zoomChip: {
+    minWidth: MIN_TOUCH_TARGET_DP,
+    minHeight: MIN_TOUCH_TARGET_DP,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  zoomChipActive: {
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.accent,
+  },
+  zoomText: {
+    ...typography.monoMetric,
+    color: colors.textSecondary,
+  },
+  zoomTextActive: {
+    color: colors.accent,
   },
   progressBadge: {
     position: 'absolute',

@@ -29,6 +29,7 @@ import {
 
 const DEFAULT_COACH_POLL_INTERVAL_MS = 1800;
 const INTENSITY_STEP = 0.15;
+const BURST_COUNT_OPTIONS = [2, 4, 6, 8] as const;
 
 export interface StudioScreenProps {
   readonly coachUseCase: CoachPoseSessionUseCase;
@@ -37,7 +38,7 @@ export interface StudioScreenProps {
   readonly onSoftLightChange?: (config: SoftLightConfig) => void;
   readonly coachPollIntervalMs?: number;
   readonly onCaptureFrameRequest?: () => Promise<{ base64: string; mimeType: 'image/jpeg' | 'image/png' }>;
-  readonly onCaptureBurstRequest?: () => Promise<readonly ShotCandidate[]>;
+  readonly onCaptureBurstRequest?: (shotCount: number) => Promise<readonly ShotCandidate[]>;
   readonly onSaveShotRequest?: (uri: string) => Promise<void>;
   readonly onDiscardShotRequest?: (uri: string) => Promise<void>;
   readonly onDiscardBatchRequest?: (uris: readonly string[]) => Promise<number>;
@@ -69,6 +70,7 @@ export function StudioScreen({
   const [softLight, setSoftLight] = useState<SoftLightConfig>(DEFAULT_SOFT_LIGHT_CONFIG);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [liveCoachActive, setLiveCoachActive] = useState(false);
+  const [burstCount, setBurstCount] = useState<number>(4);
 
   const [feedback, setFeedback] = useState<CoachingFeedback | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -217,7 +219,7 @@ export function StudioScreen({
     setIsCurating(true);
     setCurationError(null);
     try {
-      const shots = await onCaptureBurstRequest();
+      const shots = await onCaptureBurstRequest(burstCount);
       const map: Record<string, ShotCandidate> = {};
       for (const shot of shots) {
         map[shot.id] = shot;
@@ -375,6 +377,38 @@ export function StudioScreen({
           voiceEnabled={voiceEnabled}
           onToggleVoice={() => setVoiceEnabled((prev) => !prev)}
         />
+
+        <View style={styles.burstConfigRow}>
+          <Text style={styles.intensityLabel}>Tomas por ráfaga</Text>
+          <View style={styles.burstCountGroup}>
+            {BURST_COUNT_OPTIONS.map((count) => {
+              const selected = burstCount === count;
+              return (
+                <Pressable
+                  key={count}
+                  onPress={() => setBurstCount(count)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`${count} tomas por ráfaga`}
+                  style={({ pressed }) => [
+                    styles.burstCountChip,
+                    selected && styles.burstCountChipActive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.burstCountText,
+                      selected && styles.burstCountTextActive,
+                    ]}
+                  >
+                    {count}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
 
         <View style={styles.actionRow}>
           <Pressable
@@ -554,6 +588,42 @@ const styles = StyleSheet.create({
   },
   guideTextActive: {
     color: colors.textPrimary,
+  },
+  burstConfigRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  burstCountGroup: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+  },
+  burstCountChip: {
+    minWidth: MIN_TOUCH_TARGET_DP,
+    minHeight: MIN_TOUCH_TARGET_DP,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surfaceElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  burstCountChipActive: {
+    borderColor: colors.accent,
+    backgroundColor: colors.accent,
+  },
+  burstCountText: {
+    ...typography.monoMetric,
+    color: colors.textPrimary,
+  },
+  burstCountTextActive: {
+    color: colors.textOnAccent,
   },
   actionRow: {
     flexDirection: 'row',

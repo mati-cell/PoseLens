@@ -12,7 +12,7 @@ import {
   typography,
 } from '@presentation/theme/tokens';
 
-const DEFAULT_BURST_SHOT_COUNT = 4;
+const FALLBACK_BURST_SHOT_COUNT = 4;
 
 export interface CameraStudioContainerProps {
   readonly container: PoseLensContainer;
@@ -43,14 +43,14 @@ export function CameraStudioContainer({
     });
   }, [container.imageNormalizer]);
 
-  const captureBurst = useCallback(async (): Promise<readonly ShotCandidate[]> => {
+  const captureBurst = useCallback(async (shotCount = FALLBACK_BURST_SHOT_COUNT): Promise<readonly ShotCandidate[]> => {
     const camera = cameraRef.current;
     if (!camera) {
       throw new Error('La cámara aún no está lista.');
     }
 
     const shots: ShotCandidate[] = [];
-    for (let idx = 0; idx < DEFAULT_BURST_SHOT_COUNT; idx += 1) {
+    for (let idx = 0; idx < shotCount; idx += 1) {
       const photo = await camera.takePictureAsync({ quality: 0.75, skipProcessing: true });
       if (photo) {
         shots.push({

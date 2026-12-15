@@ -6,6 +6,9 @@
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "platforms": ["ios", "android"],
+    "experiments": {
+      "tsconfigPaths": true
+    },
     "plugins": [
       [
         "expo-camera",

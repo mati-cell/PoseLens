@@ -37,6 +37,7 @@ export interface StudioScreenProps {
   readonly curateBurstUseCase: CurateBurstUseCase;
   readonly renderViewfinder?: () => React.ReactNode;
   readonly onSoftLightChange?: (config: SoftLightConfig) => void;
+  readonly onHapticCue?: (kind: 'light' | 'success') => void;
   readonly coachPollIntervalMs?: number;
   readonly onCaptureFrameRequest?: () => Promise<{ base64: string; mimeType: 'image/jpeg' | 'image/png' }>;
   readonly onCaptureBurstRequest?: (shotCount: number) => Promise<readonly ShotCandidate[]>;
@@ -68,6 +69,7 @@ export function StudioScreen({
   curateBurstUseCase,
   renderViewfinder,
   onSoftLightChange,
+  onHapticCue,
   coachPollIntervalMs = DEFAULT_COACH_POLL_INTERVAL_MS,
   onCaptureFrameRequest,
   onCaptureBurstRequest,
@@ -101,6 +103,7 @@ export function StudioScreen({
         await onSaveShotRequest(uri);
       }
       setSavedShotIds((prev) => new Set(prev).add(shotId));
+      onHapticCue?.('success');
     } catch (error) {
       setCurationError(error instanceof Error ? error.message : 'No se pudo guardar la toma.');
     }
@@ -207,6 +210,9 @@ export function StudioScreen({
 
       const result = await coachUseCase.execute(input);
       setFeedback(result);
+      if (result.urgency === 'CAPTURE_NOW') {
+        onHapticCue?.('success');
+      }
     } catch (error) {
       setCoachError(error instanceof Error ? error.message : 'No se pudo analizar la toma.');
     } finally {
@@ -245,6 +251,7 @@ export function StudioScreen({
       const summary = await curateBurstUseCase.execute(shots);
       setBurstShotsById(map);
       setBurstSummary(summary);
+      onHapticCue?.('light');
     } catch (error) {
       setCurationError(error instanceof Error ? error.message : 'No se pudo curar la ráfaga.');
     } finally {

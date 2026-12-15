@@ -73,6 +73,17 @@ export function CameraStudioContainer({
     [container.brightnessAdapter],
   );
 
+  const handleHapticCue = useCallback(
+    (kind: 'light' | 'success') => {
+      if (kind === 'success') {
+        void container.hapticsAdapter.triggerSuccess();
+        return;
+      }
+      void container.hapticsAdapter.triggerLight();
+    },
+    [container.hapticsAdapter],
+  );
+
   const renderViewfinder = useCallback(
     () => (
       <View style={StyleSheet.absoluteFillObject}>
@@ -125,6 +136,7 @@ export function CameraStudioContainer({
       curateBurstUseCase={container.curateBurstUseCase}
       renderViewfinder={renderViewfinder}
       onSoftLightChange={handleSoftLightChange}
+      onHapticCue={handleHapticCue}
       onCaptureFrameRequest={captureNormalizedFrame}
       onCaptureBurstRequest={captureBurst}
       onSaveShotRequest={(uri) => container.manageShotUseCase.saveShot(uri)}

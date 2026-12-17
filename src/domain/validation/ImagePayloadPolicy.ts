@@ -2,7 +2,9 @@ import { DomainError } from '@domain/errors/DomainError';
 
 export const DEFAULT_MAX_IMAGE_EDGE_PX = 1024;
 export const FAST_COACH_MAX_IMAGE_EDGE_PX = 512;
+export const LIVE_HUD_MAX_IMAGE_EDGE_PX = 384;
 export const DEFAULT_JPEG_QUALITY = 0.8;
+export const LIVE_HUD_JPEG_QUALITY = 0.55;
 
 export interface TargetImageDimensions {
   readonly width: number;

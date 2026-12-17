@@ -25,11 +25,11 @@ import {
   DEFAULT_SOFT_LIGHT_CONFIG,
   DEFAULT_STUDIO_PREFERENCES,
   type PoseGuide,
-  PoseGuideCatalog,
   type PoseSubjectGender,
   type ShotCandidate,
   type SoftLightConfig,
   type SoftLightPreset,
+  type StudioCaptureMode,
   type StudioPreferences,
 } from '@domain/index';
 import { BurstCurationSheet } from '@presentation/components/BurstCurationSheet';
@@ -105,9 +105,10 @@ export function StudioScreen({
   onDiscardBatchRequest,
 }: StudioScreenProps): React.JSX.Element {
   const softLightUseCase = useMemo(() => new AdjustSoftLightUseCase(), []);
-  const guides = useMemo(() => PoseGuideCatalog.getAll(), []);
 
-  const [activeGuide, setActiveGuide] = useState<PoseGuide | null>(guides[0] ?? null);
+  // Default to FREE_CAMERA mode without an imposed silhouette overlay.
+  const [activeGuide, setActiveGuide] = useState<PoseGuide | null>(null);
+  const captureMode: StudioCaptureMode = activeGuide ? 'POSE_GUIDE' : 'FREE_CAMERA';
   const [softLight, setSoftLight] = useState<SoftLightConfig>(DEFAULT_SOFT_LIGHT_CONFIG);
   const [voiceEnabled, setVoiceEnabled] = useState(initialPreferences.voiceEnabled);
   const [showGrid, setShowGrid] = useState(initialPreferences.showGrid);
@@ -139,6 +140,7 @@ export function StudioScreen({
   const [captureProgressText, setCaptureProgressText] = useState<string | null>(null);
 
   const [feedback, setFeedback] = useState<CoachingFeedback | null>(null);
+  const [lastLatencyMs, setLastLatencyMs] = useState<number | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [coachError, setCoachError] = useState<string | null>(null);
   const isAnalyzingRef = useRef(false);
@@ -233,6 +235,7 @@ export function StudioScreen({
     isAnalyzingRef.current = true;
     setIsAnalyzing(true);
     setCoachError(null);
+    const startedAt = Date.now();
     try {
       const frame = await onCaptureFrameRequest();
       const input =
@@ -249,24 +252,13 @@ export function StudioScreen({
               speakInstruction: voiceEnabled,
             };
 
-      const result = await coachUseCase.execute(input);
-      setFeedback(result);
-      if (result.cameraAdjustment) {
-        const adj = result.cameraAdjustment;
-        if (adj.recommendedZoom !== undefined) {
-          setZoom(adj.recommendedZoom);
-          onZoomChange?.(adj.recommendedZoom);
+      const result = await coachUseCase.executeSequenced(input);
+      if (result) {
+        setFeedback(result);
+        setLastLatencyMs(Date.now() - startedAt);
+        if (result.urgency === 'CAPTURE_NOW') {
+          onHapticCue?.('success');
         }
-        if (adj.recommendedSoftLight !== undefined) {
-          updateSoftLight((prev) => ({
-            ...prev,
-            enabled: adj.recommendedSoftLight ?? prev.enabled,
-            intensity: adj.recommendedSoftLightIntensity ?? prev.intensity,
-          }));
-        }
-      }
-      if (result.urgency === 'CAPTURE_NOW') {
-        onHapticCue?.('success');
       }
     } catch (error) {
       setCoachError(error instanceof Error ? error.message : 'No se pudo analizar la toma.');
@@ -527,6 +519,7 @@ export function StudioScreen({
       <View style={styles.viewfinder}>
         {renderViewfinder ? renderViewfinder() : null}
         <PoseOverlayCanvas
+          captureMode={captureMode}
           guide={activeGuide}
           showGrid={showGrid}
           showOverlay={showPoseOverlay}
@@ -534,6 +527,7 @@ export function StudioScreen({
           isAnalyzing={isAnalyzing}
           coachError={coachError}
           liveCoachActive={liveCoachActive}
+          lastLatencyMs={lastLatencyMs}
         />
         <SoftLightOverlay config={softLight} />
 
@@ -643,7 +637,7 @@ export function StudioScreen({
             style={({ pressed }) => [styles.poseButton, pressed && styles.pressed]}
           >
             <Text style={styles.poseButtonLabel} numberOfLines={1}>
-              {activeGuide ? activeGuide.title : 'Sin guía'}
+              {activeGuide ? activeGuide.title : 'Cámara libre'}
             </Text>
           </Pressable>
 

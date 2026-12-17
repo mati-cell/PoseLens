@@ -89,4 +89,40 @@ describe('CoachPoseSessionUseCase', () => {
     ).rejects.toThrow(DomainError);
     expect(poseCoach.analyzeFrame).not.toHaveBeenCalled();
   });
+
+  it('discards stale responses when a newer sequenced frame request was already issued', async () => {
+    let resolveFirst!: (value: CoachingFeedback) => void;
+    const firstPromise = new Promise<CoachingFeedback>((resolve) => {
+      resolveFirst = resolve;
+    });
+
+    const poseCoach: PoseCoachPort = {
+      analyzeFrame: vi
+        .fn()
+        .mockReturnValueOnce(firstPromise)
+        .mockResolvedValueOnce(createFeedback('Centrate en el cuadro.')),
+    };
+    const voiceGuidance: VoiceGuidancePort = {
+      speak: vi.fn().mockResolvedValue(undefined),
+      stop: vi.fn().mockResolvedValue(undefined),
+    };
+
+    const useCase = new CoachPoseSessionUseCase(poseCoach, voiceGuidance);
+    const pendingFirst = useCase.executeSequenced({
+      frameBase64: 'Zmlyc3Q=',
+      mimeType: 'image/jpeg',
+      speakInstruction: false,
+    });
+    const secondResult = await useCase.executeSequenced({
+      frameBase64: 'c2Vjb25k',
+      mimeType: 'image/jpeg',
+      speakInstruction: false,
+    });
+
+    resolveFirst(createFeedback('Instrucción tardía obsoleta.'));
+    const firstResult = await pendingFirst;
+
+    expect(secondResult?.instruction).toBe('Centrate en el cuadro.');
+    expect(firstResult).toBeNull();
+  });
 });

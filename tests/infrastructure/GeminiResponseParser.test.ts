@@ -53,6 +53,23 @@ describe('GeminiResponseParser', () => {
       });
     });
 
+    it('parses optional subjectBox into a normalized SUBJECT_ESTIMATE framingZone', () => {
+      const raw = JSON.stringify({
+        instruction: 'Centrate un poco más.',
+        urgency: 'ADJUST',
+        confidenceScore: 0.89,
+        subjectBox: { x: 0.25, y: 0.15, width: 0.5, height: 0.65 },
+      });
+
+      const parsed = GeminiResponseParser.parseCoachingFeedback(raw, 1_700_000_000_000);
+
+      expect(parsed.framingZone).toEqual({
+        kind: 'SUBJECT_ESTIMATE',
+        box: { x: 0.25, y: 0.15, width: 0.5, height: 0.65 },
+        label: 'Sujeto detectado',
+      });
+    });
+
     it('throws InfrastructureError on malformed JSON or invalid urgency', () => {
       expect(() =>
         GeminiResponseParser.parseCoachingFeedback('not-json', 1_700_000_000_000),

@@ -4,7 +4,8 @@ import { CameraView, useCameraPermissions, type CameraType } from 'expo-camera';
 import {
   type CuratedShotResult,
   type CurationSessionRecord,
-  FAST_COACH_MAX_IMAGE_EDGE_PX,
+  LIVE_HUD_JPEG_QUALITY,
+  LIVE_HUD_MAX_IMAGE_EDGE_PX,
   type ShotCandidate,
   type SoftLightConfig,
   type StudioPreferences,
@@ -64,7 +65,7 @@ export function CameraStudioContainer({
       throw new Error('La cámara aún no está lista.');
     }
 
-    const photo = await camera.takePictureAsync({ quality: 0.7, skipProcessing: true });
+    const photo = await camera.takePictureAsync({ quality: 0.45, skipProcessing: true });
     if (!photo) {
       throw new Error('No se pudo capturar el encuadre.');
     }
@@ -73,7 +74,8 @@ export function CameraStudioContainer({
       uri: photo.uri,
       width: photo.width,
       height: photo.height,
-      maxEdgePx: FAST_COACH_MAX_IMAGE_EDGE_PX,
+      maxEdgePx: LIVE_HUD_MAX_IMAGE_EDGE_PX,
+      compress: LIVE_HUD_JPEG_QUALITY,
     });
   }, [container.imageNormalizer]);
 

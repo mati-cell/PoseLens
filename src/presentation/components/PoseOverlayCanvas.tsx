@@ -1,15 +1,16 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
 import {
-  type CoachingDirection,
-  CoachingDirectionPolicy,
   type CoachingFeedback,
+  DEFAULT_FREE_CAMERA_TARGET_ZONE,
   type PoseGuide,
+  type StudioCaptureMode,
 } from '@domain/index';
 import { POSE_OVERLAY_ASSETS } from '@presentation/assets/poseOverlays';
 import { colors, radii, spacing, typography } from '@presentation/theme/tokens';
 
 export interface PoseOverlayCanvasProps {
+  readonly captureMode: StudioCaptureMode;
   readonly guide: PoseGuide | null;
   readonly showGrid?: boolean;
   readonly showOverlay?: boolean;
@@ -18,31 +19,11 @@ export interface PoseOverlayCanvasProps {
   readonly isAnalyzing?: boolean;
   readonly coachError?: string | null;
   readonly liveCoachActive?: boolean;
-}
-
-const DIRECTION_ARROWS: Record<CoachingDirection, string> = {
-  LEFT: '← ',
-  RIGHT: '→ ',
-  UP: '↑ ',
-  DOWN: '↓ ',
-  CLOSER: '+ ',
-  NONE: '',
-};
-
-function resolveZoneShift(direction: CoachingDirection): {
-  readonly translateX: number;
-  readonly translateY: number;
-  readonly scale: number;
-} {
-  if (direction === 'LEFT') return { translateX: -14, translateY: 0, scale: 1 };
-  if (direction === 'RIGHT') return { translateX: 14, translateY: 0, scale: 1 };
-  if (direction === 'UP') return { translateX: 0, translateY: -12, scale: 1 };
-  if (direction === 'DOWN') return { translateX: 0, translateY: 12, scale: 1 };
-  if (direction === 'CLOSER') return { translateX: 0, translateY: 0, scale: 0.92 };
-  return { translateX: 0, translateY: 0, scale: 1 };
+  readonly lastLatencyMs?: number | null;
 }
 
 export function PoseOverlayCanvas({
+  captureMode,
   guide,
   showGrid = true,
   showOverlay = true,
@@ -51,22 +32,25 @@ export function PoseOverlayCanvas({
   isAnalyzing = false,
   coachError = null,
   liveCoachActive = false,
+  lastLatencyMs = null,
 }: PoseOverlayCanvasProps): React.JSX.Element {
-  const direction = useMemo(
-    () =>
-      coachingFeedback
-        ? CoachingDirectionPolicy.inferDirection(coachingFeedback.instruction)
-        : 'NONE',
-    [coachingFeedback],
-  );
+  const targetBox = DEFAULT_FREE_CAMERA_TARGET_ZONE.box;
+  const subjectZone = coachingFeedback?.framingZone;
 
-  const zoneShift = useMemo(() => resolveZoneShift(direction), [direction]);
-  const zoneColor =
+  const targetColor =
     coachingFeedback?.urgency === 'CAPTURE_NOW'
       ? colors.success
       : coachingFeedback?.urgency === 'ADJUST'
         ? colors.accent
-        : 'rgba(244, 246, 250, 0.42)';
+        : 'rgba(244, 246, 250, 0.45)';
+
+  const freshnessLabel = isAnalyzing
+    ? 'Evaluando…'
+    : lastLatencyMs !== null
+      ? `Actualizado · ${lastLatencyMs} ms`
+      : liveCoachActive
+        ? 'En vivo'
+        : 'Listo';
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
@@ -76,25 +60,46 @@ export function PoseOverlayCanvas({
           <View style={[styles.gridLineHorizontal, { top: '66.6%' }]} />
           <View style={[styles.gridLineVertical, { left: '33.3%' }]} />
           <View style={[styles.gridLineVertical, { left: '66.6%' }]} />
+          <View style={styles.centerCrosshairH} />
+          <View style={styles.centerCrosshairV} />
         </View>
       ) : null}
 
-      {/* Dynamic Movable Framing Zone */}
+      {/* Normalized TARGET_GUIDE framing zone */}
       <View
         style={[
           styles.targetZone,
           {
-            borderColor: zoneColor,
-            transform: [
-              { translateX: zoneShift.translateX },
-              { translateY: zoneShift.translateY },
-              { scale: zoneShift.scale },
-            ],
+            left: `${targetBox.x * 100}%`,
+            top: `${targetBox.y * 100}%`,
+            width: `${targetBox.width * 100}%`,
+            height: `${targetBox.height * 100}%`,
+            borderColor: targetColor,
           },
         ]}
-      />
+      >
+        <Text style={[styles.zoneBadge, { color: targetColor }]}>Guía de encuadre</Text>
+      </View>
 
-      {guide && showOverlay ? (
+      {/* Normalized SUBJECT_ESTIMATE region (only when detected) */}
+      {subjectZone ? (
+        <View
+          style={[
+            styles.subjectZone,
+            {
+              left: `${subjectZone.box.x * 100}%`,
+              top: `${subjectZone.box.y * 100}%`,
+              width: `${subjectZone.box.width * 100}%`,
+              height: `${subjectZone.box.height * 100}%`,
+            },
+          ]}
+        >
+          <Text style={styles.subjectBadge}>Sujeto</Text>
+        </View>
+      ) : null}
+
+      {/* Optional catalog silhouette ONLY in POSE_GUIDE mode */}
+      {captureMode === 'POSE_GUIDE' && guide && showOverlay ? (
         <Image
           source={POSE_OVERLAY_ASSETS[guide.overlayKey]}
           style={[styles.overlayImage, { opacity: overlayOpacity }]}
@@ -103,41 +108,39 @@ export function PoseOverlayCanvas({
         />
       ) : null}
 
-      {/* Floating Head-Top Live Coaching HUD */}
-      {coachError ? (
-        <View style={styles.hudPillError}>
-          <Text style={styles.hudErrorText}>{coachError}</Text>
-        </View>
-      ) : coachingFeedback ? (
-        <View
-          style={[
-            styles.hudPill,
-            coachingFeedback.urgency === 'CAPTURE_NOW' && styles.hudPillSuccess,
-          ]}
-        >
-          <Text style={styles.hudInstruction}>
-            {DIRECTION_ARROWS[direction]}
-            {coachingFeedback.instruction}
+      {/* Top HUD: Short actionable cue + freshness status */}
+      <View
+        style={[
+          styles.hudPill,
+          coachError
+            ? styles.hudPillError
+            : coachingFeedback?.urgency === 'CAPTURE_NOW'
+              ? styles.hudPillSuccess
+              : null,
+        ]}
+      >
+        <View style={styles.hudHeaderRow}>
+          <Text style={styles.hudModeLabel}>
+            {captureMode === 'FREE_CAMERA' ? 'Cámara libre' : guide?.title ?? 'Guía'}
           </Text>
-          {coachingFeedback.cameraAdjustment?.lightingNote ? (
-            <Text style={styles.hudLightingNote}>
-              {coachingFeedback.cameraAdjustment.lightingNote}
-            </Text>
-          ) : null}
-        </View>
-      ) : liveCoachActive || isAnalyzing ? (
-        <View style={styles.hudPill}>
-          <View style={styles.analyzingRow}>
-            <ActivityIndicator size="small" color={colors.accent} />
-            <Text style={styles.hudSubtleText}>Leyendo postura y luz…</Text>
+          <View style={styles.freshnessRow}>
+            {isAnalyzing ? <ActivityIndicator size="small" color={colors.accent} /> : null}
+            <Text style={styles.freshnessText}>{freshnessLabel}</Text>
           </View>
         </View>
-      ) : guide && showOverlay ? (
-        <View style={styles.hudPill}>
-          <Text style={styles.hudTitle}>{guide.title}</Text>
-          <Text style={styles.hudSubtleText}>{guide.framingHint}</Text>
-        </View>
-      ) : null}
+
+        {coachError ? (
+          <Text style={styles.hudErrorText}>{coachError}</Text>
+        ) : coachingFeedback ? (
+          <Text style={styles.hudInstruction}>{coachingFeedback.instruction}</Text>
+        ) : (
+          <Text style={styles.hudSubtleText}>
+            {captureMode === 'FREE_CAMERA'
+              ? 'Activa "En vivo" o toca "Analizar" para recibir indicaciones.'
+              : guide?.framingHint ?? ''}
+          </Text>
+        )}
+      </View>
     </View>
   );
 }
@@ -157,15 +160,47 @@ const styles = StyleSheet.create({
     width: 1,
     backgroundColor: 'rgba(244, 246, 250, 0.14)',
   },
+  centerCrosshairH: {
+    position: 'absolute',
+    top: '50%',
+    left: '48%',
+    width: '4%',
+    height: 1,
+    backgroundColor: 'rgba(245, 166, 35, 0.45)',
+  },
+  centerCrosshairV: {
+    position: 'absolute',
+    left: '50%',
+    top: '48.5%',
+    width: 1,
+    height: '3%',
+    backgroundColor: 'rgba(245, 166, 35, 0.45)',
+  },
   targetZone: {
     position: 'absolute',
-    top: '14%',
-    bottom: '16%',
-    left: '14%',
-    right: '14%',
     borderRadius: radii.lg,
     borderWidth: 1.5,
     borderStyle: 'dashed',
+    padding: spacing.xs,
+  },
+  zoneBadge: {
+    ...typography.caption,
+    fontSize: 10,
+  },
+  subjectZone: {
+    position: 'absolute',
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    borderColor: colors.success,
+    backgroundColor: 'rgba(46, 196, 182, 0.06)',
+    padding: spacing.xs,
+    justifyContent: 'flex-end',
+    alignItems: 'flex-end',
+  },
+  subjectBadge: {
+    ...typography.caption,
+    fontSize: 10,
+    color: colors.success,
   },
   overlayImage: {
     ...StyleSheet.absoluteFillObject,
@@ -177,57 +212,51 @@ const styles = StyleSheet.create({
     top: spacing.sm,
     left: spacing.md,
     right: spacing.md,
-    backgroundColor: 'rgba(11, 13, 18, 0.82)',
+    backgroundColor: 'rgba(11, 13, 18, 0.84)',
     borderWidth: 1,
     borderColor: colors.borderSubtle,
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
-    alignItems: 'center',
+    gap: 2,
   },
   hudPillSuccess: {
     borderColor: colors.success,
   },
   hudPillError: {
-    position: 'absolute',
-    top: spacing.sm,
-    left: spacing.md,
-    right: spacing.md,
-    backgroundColor: 'rgba(11, 13, 18, 0.88)',
-    borderWidth: 1,
     borderColor: colors.danger,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    alignItems: 'center',
   },
-  analyzingRow: {
+  hudHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  hudModeLabel: {
+    ...typography.caption,
+    color: colors.accent,
+  },
+  freshnessRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
   },
-  hudTitle: {
+  freshnessText: {
     ...typography.caption,
-    color: colors.accent,
+    fontSize: 11,
+    color: colors.textSecondary,
+    fontVariant: ['tabular-nums'],
   },
   hudInstruction: {
     ...typography.section,
     color: colors.textPrimary,
-    textAlign: 'center',
-  },
-  hudLightingNote: {
-    ...typography.caption,
-    color: colors.success,
-    textAlign: 'center',
   },
   hudSubtleText: {
     ...typography.caption,
     color: colors.textSecondary,
-    textAlign: 'center',
   },
   hudErrorText: {
     ...typography.caption,
     color: colors.danger,
-    textAlign: 'center',
   },
 });

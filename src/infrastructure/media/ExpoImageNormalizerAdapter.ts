@@ -27,6 +27,7 @@ export interface NormalizeImageInput {
   readonly width: number;
   readonly height: number;
   readonly maxEdgePx?: number;
+  readonly compress?: number;
 }
 
 export interface NormalizedImagePayload {
@@ -48,7 +49,7 @@ export class ExpoImageNormalizerAdapter implements ShotImageLoader {
       : [];
 
     const result = await this.driver.manipulate(input.uri, actions, {
-      compress: DEFAULT_JPEG_QUALITY,
+      compress: input.compress ?? DEFAULT_JPEG_QUALITY,
       format: 'jpeg',
       base64: true,
     });

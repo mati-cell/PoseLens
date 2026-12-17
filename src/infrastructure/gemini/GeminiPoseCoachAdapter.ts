@@ -17,16 +17,16 @@ export class GeminiPoseCoachAdapter implements PoseCoachPort {
 
   async analyzeFrame(input: AnalyzeFrameInput): Promise<CoachingFeedback> {
     const guideContext = input.activeGuide
-      ? `Target pose: "${input.activeGuide.title}" (${input.activeGuide.framingHint}).`
-      : 'General portrait/selfie framing.';
+      ? `Pose guide mode: "${input.activeGuide.title}" (${input.activeGuide.framingHint}).`
+      : 'Free camera mode: no fixed silhouette, coach natural framing, posture, and expression.';
 
     const prompt = [
-      'You are a fast, real-time photography, expression, and pose coach.',
+      'You are a fast live photography coach.',
       guideContext,
-      'Give one ultra-short Spanish micro-instruction (max 6 words) like "Abrí los ojos", "Sonreí con los dientes", "Mové la cabeza a la derecha", "Bajá el mentón", or "¡Perfecto, mantené así!".',
-      'Also evaluate lighting flatness/brightness and framing distance.',
-      'Respond ONLY with a JSON object:',
-      '{"instruction":"ultra-short cue in Spanish","urgency":"ADJUST|HOLD|CAPTURE_NOW","confidenceScore":0.0-1.0,"cameraAdjustment":{"recommendedZoom":0.0-0.5,"recommendedSoftLight":true,"recommendedSoftLightIntensity":0.0-1.0,"lightingNote":"short Spanish note"}}',
+      'Give ONE short actionable Spanish cue (max 7 words) like "Girá la cabeza un poco a la izquierda", "Centrate más en el cuadro", "Acercate un paso", or "¡Listo, mantené así!".',
+      'Estimate normalized subjectBox (0..1) around the person if visible.',
+      'Respond ONLY with JSON:',
+      '{"instruction":"short Spanish cue","urgency":"ADJUST|HOLD|CAPTURE_NOW","confidenceScore":0.0-1.0,"subjectBox":{"x":0.2,"y":0.15,"width":0.6,"height":0.7}}',
     ].join(' ');
 
     const rawText = await this.client.generateJsonText([

@@ -7,13 +7,12 @@ export type {
 export { CURATED_SHOT_CATEGORIES, type CuratedShotCategory } from './models/CuratedShotCategory';
 export type { CurationSessionRecord } from './models/CurationSessionRecord';
 export type {
-  PoseCategory,
-  PoseConnection,
-  PoseGuide,
-  PoseLandmark,
-  PoseOverlayKey,
-  PoseSubjectGender,
-} from './models/PoseGuide';
+  FrameBoundingBox,
+  FramingGuideZone,
+  FramingZoneKind,
+  StudioCaptureMode,
+} from './models/FramingGuideZone';
+export type { PoseCategory, PoseConnection, PoseGuide, PoseLandmark, PoseOverlayKey, PoseSubjectGender } from './models/PoseGuide';
 export { PoseGuideCatalog } from './models/PoseGuideCatalog';
 export type { CuratedShotResult, ShotCandidate } from './models/ShotCandidate';
 export type { SoftLightConfig, SoftLightPreset } from './models/SoftLightConfig';
@@ -38,6 +37,16 @@ export {
   type CoachingDirection,
   CoachingDirectionPolicy,
 } from './validation/CoachingDirectionPolicy';
+export { CoachingFrameSequencer } from './validation/CoachingFrameSequencer';
+export {
+  CoachingInstructionPolicy,
+  DEFAULT_HUD_INSTRUCTION,
+  MAX_HUD_INSTRUCTION_CHARS,
+} from './validation/CoachingInstructionPolicy';
+export {
+  DEFAULT_FREE_CAMERA_TARGET_ZONE,
+  FramingZonePolicy,
+} from './validation/FramingZonePolicy';
 export { CurationPolicy, MAX_POST_PICKS } from './validation/CurationPolicy';
 export { type BurstCurationMetrics, CurationStats } from './validation/CurationStats';
 export { MAX_SESSION_HISTORY, SessionHistoryPolicy } from './validation/SessionHistoryPolicy';
@@ -47,6 +56,8 @@ export {
   DEFAULT_MAX_IMAGE_EDGE_PX,
   FAST_COACH_MAX_IMAGE_EDGE_PX,
   ImagePayloadPolicy,
+  LIVE_HUD_JPEG_QUALITY,
+  LIVE_HUD_MAX_IMAGE_EDGE_PX,
   type TargetImageDimensions,
 } from './validation/ImagePayloadPolicy';
 export {

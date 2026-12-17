@@ -5,6 +5,8 @@ import {
   type CoachingUrgency,
   type CuratedShotCategory,
   type CuratedShotResult,
+  type FramingGuideZone,
+  FramingZonePolicy,
 } from '@domain/index';
 import { InfrastructureError } from '@infrastructure/errors/InfrastructureError';
 
@@ -63,6 +65,33 @@ function parseCameraAdjustment(raw: unknown): CameraAdjustmentSuggestion | undef
   };
 }
 
+function parseSubjectZone(raw: unknown): FramingGuideZone | undefined {
+  if (!isRecord(raw)) {
+    return undefined;
+  }
+
+  const { x, y, width, height } = raw;
+  if (
+    typeof x !== 'number' ||
+    typeof y !== 'number' ||
+    typeof width !== 'number' ||
+    typeof height !== 'number'
+  ) {
+    return undefined;
+  }
+
+  try {
+    const box = FramingZonePolicy.normalizeBox({ x, y, width, height });
+    return {
+      kind: 'SUBJECT_ESTIMATE',
+      box,
+      label: 'Sujeto detectado',
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 export const GeminiResponseParser = {
   parseCoachingFeedback(rawText: string, issuedAtEpochMs: number): CoachingFeedback {
     const parsed = parseJson(rawText);
@@ -73,7 +102,7 @@ export const GeminiResponseParser = {
       );
     }
 
-    const { instruction, urgency, confidenceScore, cameraAdjustment } = parsed;
+    const { instruction, urgency, confidenceScore, subjectBox, cameraAdjustment } = parsed;
 
     if (typeof instruction !== 'string' || instruction.trim().length === 0) {
       throw new InfrastructureError(
@@ -101,6 +130,7 @@ export const GeminiResponseParser = {
       );
     }
 
+    const parsedZone = parseSubjectZone(subjectBox);
     const parsedAdjustment = parseCameraAdjustment(cameraAdjustment);
 
     return {
@@ -108,6 +138,7 @@ export const GeminiResponseParser = {
       urgency: urgency as CoachingUrgency,
       confidenceScore,
       issuedAtEpochMs,
+      ...(parsedZone ? { framingZone: parsedZone } : {}),
       ...(parsedAdjustment ? { cameraAdjustment: parsedAdjustment } : {}),
     };
   },

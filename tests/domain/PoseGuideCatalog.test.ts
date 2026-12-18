@@ -1,39 +1,45 @@
 import { describe, expect, it } from 'vitest';
+import type { PoseCategory } from '@domain/models/PoseGuide';
 import { PoseGuideCatalog } from '@domain/models/PoseGuideCatalog';
 
+const EXPECTED_CATEGORY_COUNTS: Record<PoseCategory, number> = {
+  STANDING: 6,
+  LEANING: 5,
+  SEATED: 5,
+  WALKING: 4,
+  MIRROR: 4,
+  SELFIE: 4,
+};
+
 describe('PoseGuideCatalog', () => {
-  it('exposes coherent built-in pose guides with valid normalized landmarks', () => {
+  it('contains exactly 28 unique male pose guides with subjectCue and photographerCue', () => {
     const all = PoseGuideCatalog.getAll();
+    const ids = new Set(all.map((guide) => guide.id));
 
-    expect(all.length).toBeGreaterThanOrEqual(6);
+    expect(all).toHaveLength(28);
+    expect(ids.size).toBe(28);
+
     for (const guide of all) {
-      expect(guide.id.trim().length).toBeGreaterThan(0);
-      expect(guide.landmarks.length).toBeGreaterThan(0);
-
-      for (const lm of guide.landmarks) {
-        expect(lm.x).toBeGreaterThanOrEqual(0);
-        expect(lm.x).toBeLessThanOrEqual(1);
-        expect(lm.y).toBeGreaterThanOrEqual(0);
-        expect(lm.y).toBeLessThanOrEqual(1);
-      }
+      expect(guide.title.trim().length).toBeGreaterThan(0);
+      expect(guide.subjectCue.trim().length).toBeGreaterThan(0);
+      expect(guide.photographerCue.trim().length).toBeGreaterThan(0);
+      expect(guide.overlayKey).toBe(guide.id);
     }
   });
 
-  it('filters guides by category and subject gender', () => {
-    expect(PoseGuideCatalog.getByCategory('PORTRAIT').length).toBeGreaterThanOrEqual(2);
-    expect(PoseGuideCatalog.getByCategory('SELFIE').length).toBeGreaterThanOrEqual(2);
-    expect(PoseGuideCatalog.getByCategory('SOLO').length).toBeGreaterThanOrEqual(1);
-    expect(PoseGuideCatalog.getByCategory('SEATED').length).toBeGreaterThanOrEqual(1);
-
-    const maleGuides = PoseGuideCatalog.getByGender('MALE');
-    const femaleGuides = PoseGuideCatalog.getByGender('FEMALE');
-    expect(maleGuides.length).toBeGreaterThanOrEqual(6);
-    expect(femaleGuides).toHaveLength(0);
+  it('matches exact counts across all 6 categories', () => {
+    for (const [category, expectedCount] of Object.entries(EXPECTED_CATEGORY_COUNTS)) {
+      const guides = PoseGuideCatalog.getByCategory(category as PoseCategory);
+      expect(guides, `Category ${category} count`).toHaveLength(expectedCount);
+    }
   });
 
-  it('finds a pose guide by id and returns undefined when missing', () => {
-    expect(PoseGuideCatalog.findById('portrait-thirds')?.category).toBe('PORTRAIT');
-    expect(PoseGuideCatalog.findById('selfie-collar')?.category).toBe('SELFIE');
-    expect(PoseGuideCatalog.findById('non-existent-id')).toBeUndefined();
+  it('exposes standing_pockets_stride as default guide and resolves findById', () => {
+    const defaultGuide = PoseGuideCatalog.getDefault();
+
+    expect(defaultGuide.id).toBe('standing_pockets_stride');
+    expect(PoseGuideCatalog.findById('selfie_hand_chin')?.category).toBe('SELFIE');
+    expect(PoseGuideCatalog.findById('mirror_classic_chest')?.category).toBe('MIRROR');
+    expect(PoseGuideCatalog.findById('unknown_pose')).toBeUndefined();
   });
 });

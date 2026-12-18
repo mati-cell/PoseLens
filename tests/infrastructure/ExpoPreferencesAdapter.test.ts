@@ -24,6 +24,8 @@ describe('ExpoPreferencesAdapter', () => {
         JSON.stringify({
           voiceEnabled: false,
           timerSeconds: 5,
+          overlayOpacity: 0.7,
+          overlayMirrored: true,
         }),
       ),
       writeJson: vi.fn(),
@@ -33,12 +35,11 @@ describe('ExpoPreferencesAdapter', () => {
     const prefs = await adapter.load();
 
     expect(prefs).toEqual({
+      ...DEFAULT_STUDIO_PREFERENCES,
       voiceEnabled: false,
-      showGrid: true,
       timerSeconds: 5,
-      burstCount: 4,
-      hasCompletedOnboarding: false,
-      subjectGender: 'MALE',
+      overlayOpacity: 0.7,
+      overlayMirrored: true,
     });
   });
 
@@ -67,7 +68,10 @@ describe('ExpoPreferencesAdapter', () => {
       timerSeconds: 10,
       burstCount: 6,
       hasCompletedOnboarding: true,
-      subjectGender: 'FEMALE',
+      subjectGender: 'MALE',
+      overlayOpacity: 0.2,
+      overlayMirrored: true,
+      selectedPoseId: 'selfie_high_three_quarter',
     });
 
     expect(driver.writeJson).toHaveBeenCalledTimes(1);

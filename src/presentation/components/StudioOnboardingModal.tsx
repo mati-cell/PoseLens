@@ -21,22 +21,22 @@ interface OnboardingSlide {
 
 const ONBOARDING_SLIDES: readonly OnboardingSlide[] = [
   {
-    tag: 'Encuadre y postura',
-    title: 'Guías visuales en tiempo real',
+    tag: '28 poses reales',
+    title: 'Elige y calca tu pose al instante',
     description:
-      'Elige entre retratos, selfies, espejo, sentado o dúo y alinea tu postura con la silueta sobre el visor.',
+      'Explora 28 guías masculinas en 6 categorías (De pie, Apoyado, Sentado, Caminando, Espejo y Selfie) sobre el visor.',
   },
   {
-    tag: 'Iluminación y voz',
-    title: 'Soft Light y coach en vivo',
+    tag: 'Overlay ajustable',
+    title: 'Opacidad y espejado en un toque',
     description:
-      'Activa la luz suave en pantalla con temperatura Kelvin ajustable y recibe indicaciones breves por voz.',
+      'Regula la opacidad del trazo blanco, espeja la silueta horizontalmente y activa Soft Light cuando falte luz.',
   },
   {
-    tag: 'Selección inteligente',
-    title: 'Curaduría automática de ráfagas',
+    tag: 'Funciones opcionales',
+    title: 'Ráfaga Best Shots y Coach bajo demanda',
     description:
-      'Captura entre 2 y 8 fotos, compara las mejores tomas lado a lado y guarda tus favoritas en la galería.',
+      'Dispara una foto directa o evalúa una ráfaga de 2 a 8 tomas para elegir la mejor.',
   },
 ];
 

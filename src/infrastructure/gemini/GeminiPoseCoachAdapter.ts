@@ -17,7 +17,7 @@ export class GeminiPoseCoachAdapter implements PoseCoachPort {
 
   async analyzeFrame(input: AnalyzeFrameInput): Promise<CoachingFeedback> {
     const guideContext = input.activeGuide
-      ? `Pose guide mode: "${input.activeGuide.title}" (${input.activeGuide.framingHint}).`
+      ? `Pose guide mode: "${input.activeGuide.title}" (${input.activeGuide.subjectCue}).`
       : 'Free camera mode: no fixed silhouette, coach natural framing, posture, and expression.';
 
     const prompt = [

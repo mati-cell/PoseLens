@@ -64,7 +64,7 @@ describe('PoseLens End-to-End Pipeline Integration', () => {
       width: 1080,
       height: 1920,
     });
-    const activeGuide = PoseGuideCatalog.findById('selfie-soft-angle');
+    const activeGuide = PoseGuideCatalog.findById('selfie_high_three_quarter');
 
     const feedback = await coachUseCase.execute({
       frameBase64: frame.base64,

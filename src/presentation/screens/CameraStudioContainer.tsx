@@ -59,6 +59,21 @@ export function CameraStudioContainer({
     [container.preferencesUseCase],
   );
 
+  const captureSinglePhoto = useCallback(async (): Promise<string> => {
+    const camera = cameraRef.current;
+    if (!camera) {
+      throw new Error('La cámara aún no está lista.');
+    }
+
+    const photo = await camera.takePictureAsync({ quality: 0.9 });
+    if (!photo) {
+      throw new Error('No se pudo capturar la foto.');
+    }
+
+    await container.manageShotUseCase.saveShot(photo.uri);
+    return photo.uri;
+  }, [container.manageShotUseCase]);
+
   const captureNormalizedFrame = useCallback(async () => {
     const camera = cameraRef.current;
     if (!camera) {
@@ -205,6 +220,7 @@ export function CameraStudioContainer({
       sessionHistory={sessionHistory}
       onRecordSession={handleRecordSession}
       onClearSessionHistory={handleClearHistory}
+      onCapturePhotoRequest={captureSinglePhoto}
       onCaptureFrameRequest={captureNormalizedFrame}
       onCaptureBurstRequest={captureBurst}
       onSaveShotRequest={(uri) => container.manageShotUseCase.saveShot(uri)}

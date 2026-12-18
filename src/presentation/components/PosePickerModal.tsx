@@ -9,8 +9,15 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { type PoseCategory, type PoseGuide, PoseGuideCatalog } from '@domain/index';
+import {
+  FavoritePosesPolicy,
+  type PoseCategory,
+  type PoseGuide,
+  type PoseGuideId,
+  PoseGuideCatalog,
+} from '@domain/index';
 import { POSE_OVERLAY_ASSETS } from '@presentation/assets/poseOverlays';
+import { HeartIcon } from '@presentation/components/StudioIcons';
 import {
   colors,
   MIN_TOUCH_TARGET_DP,
@@ -19,15 +26,20 @@ import {
   typography,
 } from '@presentation/theme/tokens';
 
+type PickerFilterTab = 'ALL' | 'FAVORITES' | PoseCategory;
+
 export interface PosePickerModalProps {
   readonly visible: boolean;
   readonly activeGuide: PoseGuide | null;
+  readonly favoritePoseIds: readonly PoseGuideId[];
+  readonly onToggleFavoritePose: (poseId: PoseGuideId) => void;
   readonly onSelectGuide: (guide: PoseGuide | null) => void;
   readonly onClose: () => void;
 }
 
-const POSE_CATEGORIES: readonly { readonly id: 'ALL' | PoseCategory; readonly label: string }[] = [
+const FILTER_TABS: readonly { readonly id: PickerFilterTab; readonly label: string }[] = [
   { id: 'ALL', label: 'Todas' },
+  { id: 'FAVORITES', label: 'Favoritas' },
   { id: 'STANDING', label: 'De pie' },
   { id: 'LEANING', label: 'Apoyado' },
   { id: 'SEATED', label: 'Sentado' },
@@ -39,49 +51,86 @@ const POSE_CATEGORIES: readonly { readonly id: 'ALL' | PoseCategory; readonly la
 export function PosePickerModal({
   visible,
   activeGuide,
+  favoritePoseIds,
+  onToggleFavoritePose,
   onSelectGuide,
   onClose,
 }: PosePickerModalProps): React.JSX.Element {
-  const [category, setCategory] = useState<'ALL' | PoseCategory>('ALL');
+  const [filterTab, setFilterTab] = useState<PickerFilterTab>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [inspectedGuide, setInspectedGuide] = useState<PoseGuide | null>(null);
 
   const allGuides = useMemo(() => PoseGuideCatalog.getAll(), []);
   const visibleGuides = useMemo(() => {
-    const byCategory =
-      category === 'ALL' ? allGuides : PoseGuideCatalog.getByCategory(category);
-    const q = searchQuery.trim().toLowerCase();
-    if (q.length === 0) {
-      return byCategory;
+    let baseList: readonly PoseGuide[];
+    if (filterTab === 'ALL') {
+      baseList = allGuides;
+    } else if (filterTab === 'FAVORITES') {
+      baseList = allGuides.filter((guide) =>
+        FavoritePosesPolicy.isFavorite(favoritePoseIds, guide.id),
+      );
+    } else {
+      baseList = PoseGuideCatalog.getByCategory(filterTab);
     }
-    return byCategory.filter(
-      (g) =>
-        g.title.toLowerCase().includes(q) ||
-        g.subjectCue.toLowerCase().includes(q) ||
-        g.photographerCue.toLowerCase().includes(q),
+
+    const normalizedQuery = searchQuery.trim().toLowerCase();
+    if (normalizedQuery.length === 0) {
+      return baseList;
+    }
+
+    return baseList.filter(
+      (guide) =>
+        guide.title.toLowerCase().includes(normalizedQuery) ||
+        guide.subjectCue.toLowerCase().includes(normalizedQuery) ||
+        guide.photographerCue.toLowerCase().includes(normalizedQuery),
     );
-  }, [allGuides, category, searchQuery]);
+  }, [allGuides, favoritePoseIds, filterTab, searchQuery]);
 
   const handleClose = (): void => {
     setInspectedGuide(null);
     onClose();
   };
 
+  const inspectedIsFavorite = inspectedGuide
+    ? FavoritePosesPolicy.isFavorite(favoritePoseIds, inspectedGuide.id)
+    : false;
+
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.header}>
-            <Text style={styles.title}>
+            <Text style={styles.title} numberOfLines={1}>
               {inspectedGuide ? inspectedGuide.title : 'Catálogo de poses'}
             </Text>
-            <Pressable
-              onPress={inspectedGuide ? () => setInspectedGuide(null) : handleClose}
-              accessibilityRole="button"
-              style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
-            >
-              <Text style={styles.closeText}>{inspectedGuide ? 'Volver' : 'Cerrar'}</Text>
-            </Pressable>
+
+            <View style={styles.headerActions}>
+              {inspectedGuide ? (
+                <Pressable
+                  onPress={() => onToggleFavoritePose(inspectedGuide.id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: inspectedIsFavorite }}
+                  accessibilityLabel={
+                    inspectedIsFavorite ? 'Quitar pose de favoritas' : 'Guardar pose en favoritas'
+                  }
+                  style={({ pressed }) => [styles.headerHeartBtn, pressed && styles.pressed]}
+                >
+                  <HeartIcon
+                    filled={inspectedIsFavorite}
+                    size={20}
+                    color={inspectedIsFavorite ? colors.accent : colors.textSecondary}
+                  />
+                </Pressable>
+              ) : null}
+
+              <Pressable
+                onPress={inspectedGuide ? () => setInspectedGuide(null) : handleClose}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.closeText}>{inspectedGuide ? 'Volver' : 'Cerrar'}</Text>
+              </Pressable>
+            </View>
           </View>
 
           {inspectedGuide ? (
@@ -130,12 +179,17 @@ export function PosePickerModal({
                 style={styles.categoryScroll}
                 contentContainerStyle={styles.categoryRow}
               >
-                {POSE_CATEGORIES.map((cat) => {
-                  const selected = category === cat.id;
+                {FILTER_TABS.map((tab) => {
+                  const selected = filterTab === tab.id;
+                  const tabLabel =
+                    tab.id === 'FAVORITES' && favoritePoseIds.length > 0
+                      ? `${tab.label} (${favoritePoseIds.length})`
+                      : tab.label;
+
                   return (
                     <Pressable
-                      key={cat.id}
-                      onPress={() => setCategory(cat.id)}
+                      key={tab.id}
+                      onPress={() => setFilterTab(tab.id)}
                       accessibilityRole="tab"
                       accessibilityState={{ selected }}
                       style={({ pressed }) => [
@@ -145,7 +199,7 @@ export function PosePickerModal({
                       ]}
                     >
                       <Text style={[styles.categoryText, selected && styles.categoryTextActive]}>
-                        {cat.label}
+                        {tabLabel}
                       </Text>
                     </Pressable>
                   );
@@ -172,41 +226,83 @@ export function PosePickerModal({
                   <Text style={styles.freeSubtext}>Solo grilla y disparo</Text>
                 </Pressable>
 
-                <View style={styles.grid}>
-                  {visibleGuides.length === 0 ? (
-                    <Text style={styles.freeSubtext}>
-                      No se encontraron poses para tu búsqueda.
+                {visibleGuides.length === 0 ? (
+                  <View style={styles.emptyBox}>
+                    <Text style={styles.emptyTitle}>
+                      {filterTab === 'FAVORITES'
+                        ? 'Aún no guardaste poses favoritas'
+                        : 'Sin resultados para tu búsqueda'}
                     </Text>
-                  ) : (
-                    visibleGuides.map((guide) => {
+                    <Text style={styles.emptySubtext}>
+                      {filterTab === 'FAVORITES'
+                        ? 'Toca el corazón en cualquier pose del catálogo para tenerla siempre a mano.'
+                        : 'Prueba otra palabra clave o cambia de categoría.'}
+                    </Text>
+                  </View>
+                ) : (
+                  <View style={styles.grid}>
+                    {visibleGuides.map((guide) => {
                       const selected = activeGuide?.id === guide.id;
+                      const isFav = FavoritePosesPolicy.isFavorite(favoritePoseIds, guide.id);
+
                       return (
-                        <Pressable
+                        <View
                           key={guide.id}
-                          onPress={() => setInspectedGuide(guide)}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected }}
-                          style={({ pressed }) => [
-                            styles.card,
-                            selected && styles.cardActive,
-                            pressed && styles.pressed,
-                          ]}
+                          style={[styles.card, selected && styles.cardActive]}
                         >
                           <View style={styles.cardImageWrap}>
-                            <Image
-                              source={POSE_OVERLAY_ASSETS[guide.overlayKey]}
-                              style={styles.cardImage}
-                              resizeMode="contain"
-                            />
+                            <Pressable
+                              onPress={() => setInspectedGuide(guide)}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected }}
+                              accessibilityLabel={`Ver pose ${guide.title}`}
+                              style={({ pressed }) => [
+                                styles.cardImagePressable,
+                                pressed && styles.pressed,
+                              ]}
+                            >
+                              <Image
+                                source={POSE_OVERLAY_ASSETS[guide.overlayKey]}
+                                style={styles.cardImage}
+                                resizeMode="contain"
+                              />
+                            </Pressable>
+
+                            <Pressable
+                              onPress={() => onToggleFavoritePose(guide.id)}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected: isFav }}
+                              accessibilityLabel={
+                                isFav
+                                  ? `Quitar ${guide.title} de favoritas`
+                                  : `Agregar ${guide.title} a favoritas`
+                              }
+                              style={({ pressed }) => [
+                                styles.cardFavoriteBtn,
+                                pressed && styles.pressed,
+                              ]}
+                            >
+                              <HeartIcon
+                                filled={isFav}
+                                size={17}
+                                color={isFav ? colors.accent : colors.textSecondary}
+                              />
+                            </Pressable>
                           </View>
-                          <Text style={[styles.cardTitle, selected && styles.cardTitleActive]}>
-                            {guide.title}
-                          </Text>
-                        </Pressable>
+
+                          <Pressable
+                            onPress={() => setInspectedGuide(guide)}
+                            style={({ pressed }) => pressed && styles.pressed}
+                          >
+                            <Text style={[styles.cardTitle, selected && styles.cardTitleActive]}>
+                              {guide.title}
+                            </Text>
+                          </Pressable>
+                        </View>
                       );
-                    })
-                  )}
-                </View>
+                    })}
+                  </View>
+                )}
               </ScrollView>
             </>
           )}
@@ -219,7 +315,7 @@ export function PosePickerModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(11, 13, 18, 0.88)',
+    backgroundColor: 'rgba(8, 9, 12, 0.88)',
     paddingTop: spacing.xxl,
     justifyContent: 'flex-end',
   },
@@ -229,7 +325,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radii.lg,
     borderTopRightRadius: radii.lg,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderColor: colors.floatingPillBorder,
     padding: spacing.lg,
     gap: spacing.md,
   },
@@ -237,10 +333,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  headerHeartBtn: {
+    width: MIN_TOUCH_TARGET_DP,
+    height: MIN_TOUCH_TARGET_DP,
+    borderRadius: radii.pill,
+    backgroundColor: colors.floatingPillBg,
+    borderWidth: 1,
+    borderColor: colors.floatingPillBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   title: {
     ...typography.title,
     color: colors.textPrimary,
+    flex: 1,
   },
   closeBtn: {
     minHeight: MIN_TOUCH_TARGET_DP,
@@ -255,7 +368,7 @@ const styles = StyleSheet.create({
     minHeight: MIN_TOUCH_TARGET_DP,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderColor: colors.floatingPillBorder,
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
     color: colors.textPrimary,
@@ -272,12 +385,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderColor: colors.floatingPillBorder,
     backgroundColor: colors.surface,
     justifyContent: 'center',
   },
   categoryTabActive: {
-    borderColor: colors.accent,
+    borderColor: colors.textPrimary,
     backgroundColor: colors.textPrimary,
   },
   categoryText: {
@@ -286,17 +399,20 @@ const styles = StyleSheet.create({
   },
   categoryTextActive: {
     color: colors.textOnAccent,
+    fontWeight: '600',
   },
   gridContainer: {
     gap: spacing.md,
     paddingBottom: spacing.xl,
   },
   freeCameraRow: {
+    minHeight: MIN_TOUCH_TARGET_DP,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderColor: colors.floatingPillBorder,
     borderRadius: radii.md,
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -304,6 +420,26 @@ const styles = StyleSheet.create({
   freeSubtext: {
     ...typography.caption,
     color: colors.textSecondary,
+  },
+  emptyBox: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.floatingPillBorder,
+    borderRadius: radii.md,
+    padding: spacing.lg,
+    gap: spacing.xs,
+    alignItems: 'center',
+  },
+  emptyTitle: {
+    ...typography.section,
+    color: colors.textPrimary,
+    textAlign: 'center',
+  },
+  emptySubtext: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 18,
   },
   grid: {
     flexDirection: 'row',
@@ -314,7 +450,7 @@ const styles = StyleSheet.create({
     width: '48.5%',
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderColor: colors.floatingPillBorder,
     borderRadius: radii.md,
     padding: spacing.sm,
     gap: spacing.xs,
@@ -324,14 +460,31 @@ const styles = StyleSheet.create({
   },
   cardImageWrap: {
     height: 175,
-    backgroundColor: '#07080B',
+    backgroundColor: '#050608',
     borderRadius: radii.sm,
     overflow: 'hidden',
+    position: 'relative',
+  },
+  cardImagePressable: {
+    flex: 1,
     padding: spacing.xs,
   },
   cardImage: {
     width: '100%',
     height: '100%',
+  },
+  cardFavoriteBtn: {
+    position: 'absolute',
+    top: spacing.xs,
+    right: spacing.xs,
+    width: MIN_TOUCH_TARGET_DP,
+    height: MIN_TOUCH_TARGET_DP,
+    borderRadius: radii.pill,
+    backgroundColor: colors.floatingPillBg,
+    borderWidth: 1,
+    borderColor: colors.floatingPillBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardTitle: {
     ...typography.caption,
@@ -346,10 +499,10 @@ const styles = StyleSheet.create({
   },
   detailImageBox: {
     flex: 1,
-    backgroundColor: '#07080B',
+    backgroundColor: '#050608',
     borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderColor: colors.floatingPillBorder,
     overflow: 'hidden',
     padding: spacing.md,
   },
@@ -360,7 +513,7 @@ const styles = StyleSheet.create({
   cueCard: {
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderColor: colors.floatingPillBorder,
     borderRadius: radii.md,
     padding: spacing.md,
   },
@@ -377,7 +530,7 @@ const styles = StyleSheet.create({
   },
   usePoseButton: {
     minHeight: MIN_TOUCH_TARGET_DP,
-    borderRadius: radii.md,
+    borderRadius: radii.pill,
     backgroundColor: colors.accent,
     alignItems: 'center',
     justifyContent: 'center',
@@ -387,6 +540,6 @@ const styles = StyleSheet.create({
     color: colors.textOnAccent,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.82,
   },
 });

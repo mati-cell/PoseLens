@@ -1,8 +1,29 @@
-import React from 'react';
-import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
-import type { CoachingFeedback, PoseGuide } from '@domain/index';
+import React, { useState } from 'react';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  type CoachingFeedback,
+  type PoseCategory,
+  type PoseGuide,
+  PoseNavigationPolicy,
+} from '@domain/index';
 import { POSE_OVERLAY_ASSETS } from '@presentation/assets/poseOverlays';
-import { colors, radii, spacing, typography } from '@presentation/theme/tokens';
+import { ChevronIcon } from '@presentation/components/StudioIcons';
+import {
+  colors,
+  MIN_TOUCH_TARGET_DP,
+  radii,
+  spacing,
+  typography,
+} from '@presentation/theme/tokens';
+
+const CATEGORY_SHORT_LABELS: Record<PoseCategory, string> = {
+  STANDING: 'De pie',
+  LEANING: 'Apoyado',
+  SEATED: 'Sentado',
+  WALKING: 'Caminando',
+  MIRROR: 'Espejo',
+  SELFIE: 'Selfie',
+};
 
 export interface PoseOverlayCanvasProps {
   readonly guide: PoseGuide | null;
@@ -14,6 +35,8 @@ export interface PoseOverlayCanvasProps {
   readonly isAnalyzing?: boolean;
   readonly coachError?: string | null;
   readonly liveCoachActive?: boolean;
+  readonly onStepPose?: ((direction: 'PREV' | 'NEXT') => void) | undefined;
+  readonly topRightReservation?: boolean;
 }
 
 export function PoseOverlayCanvas({
@@ -26,13 +49,18 @@ export function PoseOverlayCanvas({
   isAnalyzing = false,
   coachError = null,
   liveCoachActive = false,
+  onStepPose,
+  topRightReservation = false,
 }: PoseOverlayCanvasProps): React.JSX.Element {
+  const [cueExpanded, setCueExpanded] = useState(false);
+
   const showCoachHud = Boolean(coachError || coachingFeedback || liveCoachActive || isAnalyzing);
+  const positionMeta = PoseNavigationPolicy.getCategoryPosition(guide);
 
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
+    <View pointerEvents="box-none" style={StyleSheet.absoluteFillObject}>
       {showGrid ? (
-        <View style={StyleSheet.absoluteFillObject}>
+        <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
           <View style={[styles.gridLineHorizontal, { top: '33.3%' }]} />
           <View style={[styles.gridLineHorizontal, { top: '66.6%' }]} />
           <View style={[styles.gridLineVertical, { left: '33.3%' }]} />
@@ -40,10 +68,10 @@ export function PoseOverlayCanvas({
         </View>
       ) : null}
 
-      <View style={[styles.cornerBracket, styles.topLeft]} />
-      <View style={[styles.cornerBracket, styles.topRight]} />
-      <View style={[styles.cornerBracket, styles.bottomLeft]} />
-      <View style={[styles.cornerBracket, styles.bottomRight]} />
+      <View pointerEvents="none" style={[styles.cornerBracket, styles.topLeft]} />
+      <View pointerEvents="none" style={[styles.cornerBracket, styles.topRight]} />
+      <View pointerEvents="none" style={[styles.cornerBracket, styles.bottomLeft]} />
+      <View pointerEvents="none" style={[styles.cornerBracket, styles.bottomRight]} />
 
       {guide && showOverlay ? (
         <Image
@@ -62,8 +90,11 @@ export function PoseOverlayCanvas({
 
       {showCoachHud ? (
         <View
+          pointerEvents="none"
           style={[
-            styles.hudPill,
+            styles.topPill,
+            topRightReservation && styles.topPillWithRightGap,
+            styles.coachPill,
             coachError
               ? styles.hudPillError
               : coachingFeedback?.urgency === 'CAPTURE_NOW'
@@ -72,7 +103,7 @@ export function PoseOverlayCanvas({
           ]}
         >
           <View style={styles.hudHeaderRow}>
-            <Text style={styles.hudLabel}>Coach IA</Text>
+            <Text style={styles.hudAccentLabel}>Coach IA</Text>
             {isAnalyzing ? <ActivityIndicator size="small" color={colors.accent} /> : null}
           </View>
           {coachError ? (
@@ -84,85 +115,147 @@ export function PoseOverlayCanvas({
           )}
         </View>
       ) : guide && showOverlay ? (
-        <View style={styles.hudPill}>
+        <Pressable
+          onPress={() => setCueExpanded((prev) => !prev)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: cueExpanded }}
+          accessibilityLabel={`Indicaciones de pose ${guide.title}. Toca para ${cueExpanded ? 'contraer' : 'ver detalles'}`}
+          style={({ pressed }) => [
+            styles.topPill,
+            topRightReservation && styles.topPillWithRightGap,
+            pressed && styles.pressed,
+          ]}
+        >
           <View style={styles.hudHeaderRow}>
-            <Text style={styles.hudLabel}>{guide.title}</Text>
-            {overlayMirrored ? <Text style={styles.mirrorBadge}>Espejada</Text> : null}
+            <View style={styles.cueSummaryLeft}>
+              <Text style={styles.hudAccentLabel}>
+                {CATEGORY_SHORT_LABELS[guide.category]}
+                {positionMeta ? ` ${positionMeta.position}/${positionMeta.total}` : ''}
+              </Text>
+              <Text style={styles.cueTitle} numberOfLines={1}>
+                {guide.title}
+              </Text>
+              {overlayMirrored ? <Text style={styles.mirrorTag}>Espejada</Text> : null}
+            </View>
+            <ChevronIcon
+              direction={cueExpanded ? 'up' : 'down'}
+              size={16}
+              color={colors.textSecondary}
+            />
           </View>
-          <Text style={styles.hudSubtleText} numberOfLines={2}>
-            {guide.photographerCue}
-          </Text>
-        </View>
+
+          {cueExpanded ? (
+            <View style={styles.expandedCueBody}>
+              <Text style={styles.cueLine}>
+                <Text style={styles.cueKey}>Pose: </Text>
+                {guide.subjectCue}
+              </Text>
+              <Text style={styles.cueLine}>
+                <Text style={styles.cueKey}>Cámara: </Text>
+                {guide.photographerCue}
+              </Text>
+            </View>
+          ) : null}
+        </Pressable>
+      ) : null}
+
+      {guide && onStepPose ? (
+        <>
+          <Pressable
+            onPress={() => onStepPose('PREV')}
+            accessibilityRole="button"
+            accessibilityLabel="Pose anterior en la categoría actual"
+            style={({ pressed }) => [styles.stepArrowBtn, styles.stepArrowLeft, pressed && styles.pressed]}
+          >
+            <ChevronIcon direction="left" size={20} color={colors.textPrimary} />
+          </Pressable>
+
+          <Pressable
+            onPress={() => onStepPose('NEXT')}
+            accessibilityRole="button"
+            accessibilityLabel="Siguiente pose en la categoría actual"
+            style={({ pressed }) => [styles.stepArrowBtn, styles.stepArrowRight, pressed && styles.pressed]}
+          >
+            <ChevronIcon direction="right" size={20} color={colors.textPrimary} />
+          </Pressable>
+        </>
       ) : null}
     </View>
   );
 }
 
-const BRACKET_SIZE = 18;
-const BRACKET_INSET = 14;
+const BRACKET_SIZE = 16;
+const BRACKET_INSET = 12;
 
 const styles = StyleSheet.create({
   gridLineHorizontal: {
     position: 'absolute',
     left: 0,
     right: 0,
-    height: 1,
-    backgroundColor: 'rgba(244, 246, 250, 0.14)',
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
   },
   gridLineVertical: {
     position: 'absolute',
     top: 0,
     bottom: 0,
-    width: 1,
-    backgroundColor: 'rgba(244, 246, 250, 0.14)',
+    width: StyleSheet.hairlineWidth,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
   },
   cornerBracket: {
     position: 'absolute',
     width: BRACKET_SIZE,
     height: BRACKET_SIZE,
-    borderColor: 'rgba(244, 246, 250, 0.4)',
+    borderColor: 'rgba(255, 255, 255, 0.28)',
   },
   topLeft: {
     top: BRACKET_INSET,
     left: BRACKET_INSET,
-    borderTopWidth: 2,
-    borderLeftWidth: 2,
+    borderTopWidth: 1.5,
+    borderLeftWidth: 1.5,
   },
   topRight: {
     top: BRACKET_INSET,
     right: BRACKET_INSET,
-    borderTopWidth: 2,
-    borderRightWidth: 2,
+    borderTopWidth: 1.5,
+    borderRightWidth: 1.5,
   },
   bottomLeft: {
     bottom: BRACKET_INSET,
     left: BRACKET_INSET,
-    borderBottomWidth: 2,
-    borderLeftWidth: 2,
+    borderBottomWidth: 1.5,
+    borderLeftWidth: 1.5,
   },
   bottomRight: {
     bottom: BRACKET_INSET,
     right: BRACKET_INSET,
-    borderBottomWidth: 2,
-    borderRightWidth: 2,
+    borderBottomWidth: 1.5,
+    borderRightWidth: 1.5,
   },
   overlayImage: {
     ...StyleSheet.absoluteFillObject,
     width: '100%',
     height: '100%',
   },
-  hudPill: {
+  topPill: {
     position: 'absolute',
     top: spacing.sm,
-    left: spacing.md,
-    right: spacing.md,
-    backgroundColor: 'rgba(11, 13, 18, 0.78)',
+    left: spacing.sm,
+    right: spacing.sm,
+    minHeight: MIN_TOUCH_TARGET_DP,
+    backgroundColor: colors.floatingPillBg,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    borderRadius: radii.md,
+    borderColor: colors.floatingPillBorder,
+    borderRadius: radii.lg,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
-    gap: 2,
+    justifyContent: 'center',
+  },
+  topPillWithRightGap: {
+    right: 64,
+  },
+  coachPill: {
+    backgroundColor: colors.floatingPillStrongBg,
   },
   hudPillSuccess: {
     borderColor: colors.success,
@@ -174,16 +267,47 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
-  hudLabel: {
-    ...typography.caption,
+  cueSummaryLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  hudAccentLabel: {
+    ...typography.monoMetric,
+    fontSize: 11,
     color: colors.accent,
   },
-  mirrorBadge: {
+  cueTitle: {
     ...typography.caption,
-    fontSize: 11,
-    color: colors.textSecondary,
+    color: colors.textPrimary,
+    fontWeight: '600',
+    flexShrink: 1,
+    textShadowColor: 'rgba(0, 0, 0, 0.45)',
+    textShadowRadius: 2,
+  },
+  mirrorTag: {
+    ...typography.caption,
+    fontSize: 10,
+    color: '#D5DBE6',
+  },
+  expandedCueBody: {
+    marginTop: spacing.xs,
+    paddingTop: spacing.xs,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.floatingPillBorder,
+    gap: 4,
+  },
+  cueLine: {
+    ...typography.caption,
+    color: '#D5DBE6',
+    lineHeight: 17,
+  },
+  cueKey: {
+    color: colors.textPrimary,
+    fontWeight: '600',
   },
   hudInstruction: {
     ...typography.section,
@@ -196,5 +320,26 @@ const styles = StyleSheet.create({
   hudErrorText: {
     ...typography.caption,
     color: colors.danger,
+  },
+  stepArrowBtn: {
+    position: 'absolute',
+    bottom: 72,
+    width: MIN_TOUCH_TARGET_DP,
+    height: MIN_TOUCH_TARGET_DP,
+    borderRadius: radii.pill,
+    backgroundColor: colors.floatingPillBg,
+    borderWidth: 1,
+    borderColor: colors.floatingPillBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepArrowLeft: {
+    left: spacing.sm,
+  },
+  stepArrowRight: {
+    right: spacing.sm,
+  },
+  pressed: {
+    opacity: 0.78,
   },
 });

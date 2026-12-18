@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
   Modal,
   Platform,
   Pressable,
@@ -17,6 +20,8 @@ import {
   type CurateBurstUseCase,
 } from '@application/index';
 import {
+  CAMERA_ZOOM_PRESETS,
+  type CameraZoomPreset,
   type CaptureTimerSeconds,
   CaptureTimerPolicy,
   type CoachingFeedback,
@@ -24,10 +29,13 @@ import {
   type CurationSessionRecord,
   DEFAULT_SOFT_LIGHT_CONFIG,
   DEFAULT_STUDIO_PREFERENCES,
+  FavoritePosesPolicy,
   OVERLAY_OPACITY_PRESETS,
   OverlayDisplayPolicy,
   type PoseGuide,
+  type PoseGuideId,
   PoseGuideCatalog,
+  PoseNavigationPolicy,
   type ShotCandidate,
   type SoftLightConfig,
   type SoftLightPreset,
@@ -38,6 +46,13 @@ import { PoseOverlayCanvas } from '@presentation/components/PoseOverlayCanvas';
 import { PosePickerModal } from '@presentation/components/PosePickerModal';
 import { SessionHistoryModal } from '@presentation/components/SessionHistoryModal';
 import { SoftLightOverlay } from '@presentation/components/SoftLightOverlay';
+import {
+  CameraSwitchIcon,
+  EyeIcon,
+  FlipIcon,
+  GridMarkIcon,
+  HeartIcon,
+} from '@presentation/components/StudioIcons';
 import { StudioOnboardingModal } from '@presentation/components/StudioOnboardingModal';
 import {
   colors,
@@ -55,6 +70,8 @@ export interface StudioScreenProps {
   readonly coachUseCase: CoachPoseSessionUseCase;
   readonly curateBurstUseCase: CurateBurstUseCase;
   readonly renderViewfinder?: () => React.ReactNode;
+  readonly cameraFacing?: 'front' | 'back';
+  readonly onToggleCameraFacing?: () => void;
   readonly onSoftLightChange?: (config: SoftLightConfig) => void;
   readonly onZoomChange?: (zoom: number) => void;
   readonly onHapticCue?: (kind: 'light' | 'success') => void;
@@ -93,7 +110,10 @@ export function StudioScreen({
   coachUseCase,
   curateBurstUseCase,
   renderViewfinder,
+  cameraFacing = 'front',
+  onToggleCameraFacing,
   onSoftLightChange,
+  onZoomChange,
   onHapticCue,
   initialPreferences = DEFAULT_STUDIO_PREFERENCES,
   onPreferencesChange,
@@ -113,12 +133,16 @@ export function StudioScreen({
   const [activeGuide, setActiveGuide] = useState<PoseGuide | null>(() =>
     resolveInitialGuide(initialPreferences.selectedPoseId),
   );
+  const [favoritePoseIds, setFavoritePoseIds] = useState<readonly PoseGuideId[]>(() =>
+    FavoritePosesPolicy.sanitizeFavoritePoseIds(initialPreferences.favoritePoseIds),
+  );
   const [overlayOpacity, setOverlayOpacity] = useState<number>(
     OverlayDisplayPolicy.clampOpacity(initialPreferences.overlayOpacity),
   );
   const [overlayMirrored, setOverlayMirrored] = useState<boolean>(
     initialPreferences.overlayMirrored,
   );
+  const [zoomPreset, setZoomPreset] = useState<CameraZoomPreset>(CAMERA_ZOOM_PRESETS[0]!);
   const [softLight, setSoftLight] = useState<SoftLightConfig>(DEFAULT_SOFT_LIGHT_CONFIG);
   const [voiceEnabled, setVoiceEnabled] = useState(initialPreferences.voiceEnabled);
   const [showGrid, setShowGrid] = useState(initialPreferences.showGrid);
@@ -144,6 +168,8 @@ export function StudioScreen({
 
   const [shutterFlashVisible, setShutterFlashVisible] = useState(false);
   const [statusToast, setStatusToast] = useState<string | null>(null);
+  const [reduceMotionEnabled, setReduceMotionEnabled] = useState(false);
+  const shutterScale = useRef(new Animated.Value(1)).current;
 
   const [feedback, setFeedback] = useState<CoachingFeedback | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -156,6 +182,22 @@ export function StudioScreen({
   const [isCurating, setIsCurating] = useState(false);
   const [isCapturingPhoto, setIsCapturingPhoto] = useState(false);
   const [curationError, setCurationError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (mounted) {
+        setReduceMotionEnabled(enabled);
+      }
+    });
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
+      setReduceMotionEnabled(enabled);
+    });
+    return () => {
+      mounted = false;
+      subscription.remove();
+    };
+  }, []);
 
   const triggerShutterFlash = useCallback(() => {
     setShutterFlashVisible(true);
@@ -178,10 +220,12 @@ export function StudioScreen({
       overlayOpacity,
       overlayMirrored,
       selectedPoseId: activeGuide?.id ?? null,
+      favoritePoseIds,
     });
   }, [
     activeGuide?.id,
     burstCount,
+    favoritePoseIds,
     hasCompletedOnboarding,
     initialPreferences.subjectGender,
     onPreferencesChange,
@@ -434,9 +478,65 @@ export function StudioScreen({
     onHapticCue?.('light');
   };
 
+  const handleStepPose = useCallback(
+    (direction: 'PREV' | 'NEXT') => {
+      setActiveGuide((prev) => {
+        const next = PoseNavigationPolicy.stepInCategory(prev, direction);
+        if (next) {
+          setShowPoseOverlay(true);
+          onHapticCue?.('light');
+        }
+        return next;
+      });
+    },
+    [onHapticCue],
+  );
+
+  const handleToggleFavoritePose = useCallback(
+    (poseId: PoseGuideId) => {
+      setFavoritePoseIds((prev) => FavoritePosesPolicy.toggleFavoritePoseId(prev, poseId));
+      onHapticCue?.('light');
+    },
+    [onHapticCue],
+  );
+
+  const handleSelectZoom = useCallback(
+    (preset: CameraZoomPreset) => {
+      setZoomPreset(preset);
+      onZoomChange?.(preset.zoomValue);
+      onHapticCue?.('light');
+    },
+    [onHapticCue, onZoomChange],
+  );
+
+  const handleShutterPressIn = useCallback(() => {
+    if (reduceMotionEnabled) {
+      return;
+    }
+    Animated.timing(shutterScale, {
+      toValue: 0.88,
+      duration: 110,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [reduceMotionEnabled, shutterScale]);
+
+  const handleShutterPressOut = useCallback(() => {
+    if (reduceMotionEnabled) {
+      shutterScale.setValue(1);
+      return;
+    }
+    Animated.timing(shutterScale, {
+      toValue: 1,
+      duration: 160,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [reduceMotionEnabled, shutterScale]);
+
   return (
     <SafeAreaView style={styles.screen}>
-      {/* Top Bar: quick camera utilities + optional secondary AI tools */}
+      {/* Floating iOS-style utility bar */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -451,14 +551,15 @@ export function StudioScreen({
             onHapticCue?.('light');
           }}
           accessibilityRole="button"
+          accessibilityLabel={timerSeconds > 0 ? `Temporizador ${timerSeconds} segundos` : 'Activar temporizador'}
           style={({ pressed }) => [
-            styles.chip,
-            timerSeconds > 0 && styles.chipActive,
+            styles.floatingChip,
+            timerSeconds > 0 && styles.floatingChipActive,
             pressed && styles.pressed,
           ]}
         >
           <Text style={[styles.chipText, timerSeconds > 0 && styles.chipTextActive]}>
-            {timerSeconds > 0 ? `Timer ${timerSeconds}s` : 'Timer'}
+            {timerSeconds > 0 ? `${timerSeconds}s` : 'Timer'}
           </Text>
         </Pressable>
 
@@ -466,12 +567,18 @@ export function StudioScreen({
           onPress={() => setShowGrid((prev) => !prev)}
           accessibilityRole="switch"
           accessibilityState={{ checked: showGrid }}
+          accessibilityLabel="Mostrar rejilla de tercios"
           style={({ pressed }) => [
-            styles.chip,
-            showGrid && styles.chipActive,
+            styles.floatingChip,
+            styles.iconTextChip,
+            showGrid && styles.floatingChipActive,
             pressed && styles.pressed,
           ]}
         >
+          <GridMarkIcon
+            size={14}
+            color={showGrid ? colors.accent : colors.textPrimary}
+          />
           <Text style={[styles.chipText, showGrid && styles.chipTextActive]}>Rejilla</Text>
         </Pressable>
 
@@ -480,13 +587,13 @@ export function StudioScreen({
           accessibilityRole="switch"
           accessibilityState={{ checked: softLight.enabled }}
           style={({ pressed }) => [
-            styles.chip,
-            softLight.enabled && styles.chipActive,
+            styles.floatingChip,
+            softLight.enabled && styles.floatingChipActive,
             pressed && styles.pressed,
           ]}
         >
           <Text style={[styles.chipText, softLight.enabled && styles.chipTextActive]}>
-            {softLight.enabled ? 'Luz: Sí' : 'Luz suave'}
+            Luz suave
           </Text>
         </Pressable>
 
@@ -495,35 +602,35 @@ export function StudioScreen({
           accessibilityRole="switch"
           accessibilityState={{ checked: liveCoachActive }}
           style={({ pressed }) => [
-            styles.chip,
-            liveCoachActive && styles.chipActive,
+            styles.floatingChip,
+            liveCoachActive && styles.floatingChipActive,
             pressed && styles.pressed,
           ]}
         >
           <Text style={[styles.chipText, liveCoachActive && styles.chipTextActive]}>
-            {liveCoachActive ? 'Coach IA: Sí' : 'Coach IA'}
+            Coach IA
           </Text>
         </Pressable>
 
-        <Pressable
-          onPress={() => setVoiceEnabled((prev) => !prev)}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: voiceEnabled }}
-          style={({ pressed }) => [
-            styles.chip,
-            voiceEnabled && styles.chipActive,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.chipText, voiceEnabled && styles.chipTextActive]}>
-            {voiceEnabled ? 'Voz: Sí' : 'Voz'}
-          </Text>
-        </Pressable>
+        {liveCoachActive ? (
+          <Pressable
+            onPress={() => setVoiceEnabled((prev) => !prev)}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: voiceEnabled }}
+            style={({ pressed }) => [
+              styles.floatingChip,
+              voiceEnabled && styles.floatingChipActive,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.chipText, voiceEnabled && styles.chipTextActive]}>Voz</Text>
+          </Pressable>
+        ) : null}
 
         <Pressable
           onPress={() => setHistoryVisible(true)}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.floatingChip, pressed && styles.pressed]}
         >
           <Text style={styles.chipText}>Historial</Text>
         </Pressable>
@@ -531,15 +638,16 @@ export function StudioScreen({
         <Pressable
           onPress={() => setOnboardingVisible(true)}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.floatingChip, pressed && styles.pressed]}
         >
           <Text style={styles.chipText}>Guía</Text>
         </Pressable>
       </ScrollView>
 
-      {/* Primary Full-Height Viewfinder with Adjustable Pose Overlay */}
+      {/* Primary Viewfinder Canvas */}
       <View style={styles.viewfinder}>
         {renderViewfinder ? renderViewfinder() : null}
+
         <PoseOverlayCanvas
           guide={activeGuide}
           showGrid={showGrid}
@@ -550,8 +658,54 @@ export function StudioScreen({
           isAnalyzing={isAnalyzing}
           coachError={coachError}
           liveCoachActive={liveCoachActive}
+          onStepPose={activeGuide ? handleStepPose : undefined}
+          topRightReservation={Boolean(onToggleCameraFacing)}
         />
+
+        {onToggleCameraFacing ? (
+          <Pressable
+            onPress={() => {
+              onToggleCameraFacing();
+              onHapticCue?.('light');
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={
+              cameraFacing === 'front' ? 'Cambiar a cámara trasera' : 'Cambiar a cámara frontal'
+            }
+            style={({ pressed }) => [styles.flipCameraPill, pressed && styles.pressed]}
+          >
+            <CameraSwitchIcon size={18} color={colors.textPrimary} />
+          </Pressable>
+        ) : null}
+
         <SoftLightOverlay config={softLight} />
+
+        {/* iOS-style Minimalist Zoom Selector Pill above shutter */}
+        <View style={styles.zoomPillContainer} pointerEvents="box-none">
+          <View style={styles.zoomPill}>
+            {CAMERA_ZOOM_PRESETS.map((preset) => {
+              const selected = zoomPreset.id === preset.id;
+              return (
+                <Pressable
+                  key={preset.id}
+                  onPress={() => handleSelectZoom(preset)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`Zoom ${preset.label}`}
+                  style={({ pressed }) => [
+                    styles.zoomOption,
+                    selected && styles.zoomOptionActive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={[styles.zoomText, selected && styles.zoomTextActive]}>
+                    {preset.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
 
         {shutterFlashVisible ? <View pointerEvents="none" style={styles.shutterFlash} /> : null}
 
@@ -575,7 +729,7 @@ export function StudioScreen({
         ) : null}
       </View>
 
-      {/* Compact Soft Light Controls (only when enabled) */}
+      {/* Soft Light Controls Strip (visible only when active) */}
       {softLight.enabled ? (
         <View style={styles.softLightStrip}>
           {SOFT_LIGHT_PRESETS.map((preset) => {
@@ -587,12 +741,13 @@ export function StudioScreen({
                   updateSoftLight((prev) => softLightUseCase.applyPreset(prev, preset.id))
                 }
                 style={({ pressed }) => [
-                  styles.presetChip,
-                  selected && styles.presetChipActive,
+                  styles.floatingChip,
+                  styles.softLightPresetBtn,
+                  selected && styles.floatingChipActive,
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={[styles.presetText, selected && styles.presetTextActive]}>
+                <Text style={[styles.chipText, selected && styles.chipTextActive]}>
                   {preset.label}
                 </Text>
               </Pressable>
@@ -624,12 +779,12 @@ export function StudioScreen({
         </View>
       ) : null}
 
-      {/* Quick Overlay Controls: Opacity Presets, Mirror Horizontal, Visibility */}
+      {/* Compact Translucent Overlay Pill Bar: 20% | 45% | 70%, Mirror, Visibility */}
       <View style={styles.overlayControlsRow}>
-        <View style={styles.opacityGroup}>
-          <Text style={styles.controlLabel}>Opacidad</Text>
+        <View style={styles.opacitySegmentPill}>
           {OVERLAY_OPACITY_PRESETS.map((preset) => {
             const selected = Math.abs(overlayOpacity - preset) < 0.05;
+            const percentLabel = `${Math.round(preset * 100)}%`;
             return (
               <Pressable
                 key={preset}
@@ -640,6 +795,7 @@ export function StudioScreen({
                 }}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
+                accessibilityLabel={`Opacidad ${percentLabel}`}
                 style={({ pressed }) => [
                   styles.opacityBtn,
                   selected && styles.opacityBtnActive,
@@ -647,84 +803,119 @@ export function StudioScreen({
                 ]}
               >
                 <Text style={[styles.opacityText, selected && styles.opacityTextActive]}>
-                  {Math.round(preset * 100)}%
+                  {percentLabel}
                 </Text>
               </Pressable>
             );
           })}
         </View>
 
-        <Pressable
-          onPress={() => {
-            setOverlayMirrored((prev) => OverlayDisplayPolicy.toggleMirror(prev));
-            onHapticCue?.('light');
-          }}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: overlayMirrored }}
-          accessibilityLabel="Espejar pose horizontalmente"
-          style={({ pressed }) => [
-            styles.mirrorBtn,
-            overlayMirrored && styles.mirrorBtnActive,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.mirrorText, overlayMirrored && styles.mirrorTextActive]}>
-            Espejar
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => setShowPoseOverlay((prev) => !prev)}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: showPoseOverlay }}
-          style={({ pressed }) => [
-            styles.mirrorBtn,
-            !showPoseOverlay && styles.mirrorBtnDim,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={styles.mirrorText}>{showPoseOverlay ? 'Ocultar' : 'Mostrar'}</Text>
-        </Pressable>
-      </View>
-
-      {/* Clean Shutter Deck */}
-      <View style={styles.bottomDeck}>
-        <View style={styles.shutterDeck}>
+        <View style={styles.overlayTogglesGroup}>
           <Pressable
-            onPress={() => setPosePickerVisible(true)}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.poseButton, pressed && styles.pressed]}
+            onPress={() => {
+              setOverlayMirrored((prev) => OverlayDisplayPolicy.toggleMirror(prev));
+              onHapticCue?.('light');
+            }}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: overlayMirrored }}
+            accessibilityLabel="Espejar pose horizontalmente"
+            style={({ pressed }) => [
+              styles.floatingChip,
+              styles.iconTextChip,
+              overlayMirrored && styles.floatingChipActive,
+              pressed && styles.pressed,
+            ]}
           >
-            <Text style={styles.poseButtonTag}>Cambiar pose</Text>
-            <Text style={styles.poseButtonLabel} numberOfLines={1}>
-              {activeGuide ? activeGuide.title : 'Cámara limpia'}
+            <FlipIcon
+              size={15}
+              color={overlayMirrored ? colors.accent : colors.textPrimary}
+            />
+            <Text style={[styles.chipText, overlayMirrored && styles.chipTextActive]}>
+              Espejar
             </Text>
           </Pressable>
 
           <Pressable
-            onPress={() => runWithCountdown(handleSinglePhoto)}
-            disabled={isCapturingPhoto || isCurating}
-            accessibilityRole="button"
-            accessibilityLabel="Tomar foto"
+            onPress={() => {
+              setShowPoseOverlay((prev) => !prev);
+              onHapticCue?.('light');
+            }}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: showPoseOverlay }}
+            accessibilityLabel={showPoseOverlay ? 'Ocultar pose' : 'Mostrar pose'}
             style={({ pressed }) => [
-              styles.shutterButton,
-              (isCapturingPhoto || isCurating) && styles.shutterButtonBusy,
+              styles.floatingChip,
+              styles.iconTextChip,
+              !showPoseOverlay && styles.dimChip,
               pressed && styles.pressed,
             ]}
           >
-            <View style={styles.shutterInner} />
+            <EyeIcon
+              visible={showPoseOverlay}
+              size={15}
+              color={showPoseOverlay ? colors.textPrimary : colors.textSecondary}
+            />
+            <Text style={[styles.chipText, !showPoseOverlay && styles.dimText]}>
+              {showPoseOverlay ? 'Ocultar' : 'Mostrar'}
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {/* iPhone-inspired Camera Shutter Deck */}
+      <View style={styles.bottomDeck}>
+        <View style={styles.shutterDeck}>
+          <View style={styles.sideSlotLeft}>
+            <Pressable
+              onPress={() => setPosePickerVisible(true)}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.posePickerPill, pressed && styles.pressed]}
+            >
+              <View style={styles.posePickerMetaRow}>
+                <Text style={styles.posePickerMeta}>Catálogo</Text>
+                {favoritePoseIds.length > 0 ? (
+                  <View style={styles.poseFavBadge}>
+                    <HeartIcon filled size={10} color={colors.accent} />
+                    <Text style={styles.posePickerMeta}>{favoritePoseIds.length}</Text>
+                  </View>
+                ) : null}
+              </View>
+              <Text style={styles.posePickerTitle} numberOfLines={1}>
+                {activeGuide ? activeGuide.title : 'Cámara limpia'}
+              </Text>
+            </Pressable>
+          </View>
+
+          <Pressable
+            onPress={() => runWithCountdown(handleSinglePhoto)}
+            onPressIn={handleShutterPressIn}
+            onPressOut={handleShutterPressOut}
+            disabled={isCapturingPhoto || isCurating}
+            accessibilityRole="button"
+            accessibilityLabel="Tomar foto"
+            style={[
+              styles.shutterRing,
+              (isCapturingPhoto || isCurating) && styles.shutterButtonBusy,
+            ]}
+          >
+            <Animated.View
+              style={[
+                styles.shutterInner,
+                { transform: [{ scale: shutterScale }] },
+              ]}
+            />
           </Pressable>
 
-          <View style={styles.rightDeckActions}>
+          <View style={styles.sideSlotRight}>
             <Pressable
               onPress={() => runWithCountdown(handleCurateBurst)}
               disabled={isCurating}
               accessibilityRole="button"
               accessibilityLabel={`Capturar ráfaga Best Shots de ${burstCount} fotos`}
-              style={({ pressed }) => [styles.smallActionBtn, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.secondaryActionPill, pressed && styles.pressed]}
             >
-              <Text style={styles.smallActionText}>
-                {isCurating ? '…' : `Ráfaga ${burstCount}×`}
+              <Text style={styles.secondaryActionText}>
+                {isCurating ? 'Curando…' : `Ráfaga ${burstCount}×`}
               </Text>
             </Pressable>
 
@@ -732,9 +923,9 @@ export function StudioScreen({
               onPress={nextBurstCount}
               accessibilityRole="button"
               accessibilityLabel="Cambiar cantidad de fotos por ráfaga"
-              style={({ pressed }) => [styles.smallActionBtn, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.countPill, pressed && styles.pressed]}
             >
-              <Text style={styles.smallActionText}>{burstCount} fotos</Text>
+              <Text style={styles.countPillText}>{burstCount}</Text>
             </Pressable>
 
             {burstSummary ? (
@@ -743,7 +934,7 @@ export function StudioScreen({
                 accessibilityRole="button"
                 style={({ pressed }) => [styles.resultsChip, pressed && styles.pressed]}
               >
-                <Text style={styles.resultsChipText}>Best Shots</Text>
+                <Text style={styles.resultsChipText}>Best</Text>
               </Pressable>
             ) : null}
           </View>
@@ -754,6 +945,8 @@ export function StudioScreen({
       <PosePickerModal
         visible={posePickerVisible}
         activeGuide={activeGuide}
+        favoritePoseIds={favoritePoseIds}
+        onToggleFavoritePose={handleToggleFavoritePose}
         onSelectGuide={(guide) => {
           setActiveGuide(guide);
           setShowPoseOverlay(true);
@@ -820,7 +1013,7 @@ export function StudioScreen({
 }
 
 const ANDROID_TOP_INSET =
-  Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) + spacing.sm : spacing.sm;
+  Platform.OS === 'android' ? (StatusBar.currentHeight ?? 24) + spacing.xs : spacing.xs;
 
 const styles = StyleSheet.create({
   screen: {
@@ -830,7 +1023,7 @@ const styles = StyleSheet.create({
   },
   topBarScroll: {
     flexGrow: 0,
-    maxHeight: 54,
+    maxHeight: 52,
   },
   topBarContent: {
     alignItems: 'center',
@@ -842,35 +1035,96 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     marginRight: spacing.xs,
   },
-  chip: {
+  floatingChip: {
     minHeight: MIN_TOUCH_TARGET_DP,
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.surface,
+    borderColor: colors.floatingPillBorder,
+    backgroundColor: colors.floatingPillBg,
     justifyContent: 'center',
+    alignItems: 'center',
   },
-  chipActive: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accent,
+  iconTextChip: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  floatingChipActive: {
+    borderColor: colors.floatingPillActiveBorder,
+    backgroundColor: colors.floatingPillActiveBg,
+  },
+  dimChip: {
+    opacity: 0.72,
   },
   chipText: {
     ...typography.caption,
     color: colors.textPrimary,
   },
   chipTextActive: {
-    color: colors.textOnAccent,
+    color: colors.accent,
+    fontWeight: '600',
+  },
+  dimText: {
+    color: colors.textSecondary,
   },
   viewfinder: {
     flex: 1,
-    marginHorizontal: spacing.sm,
+    marginHorizontal: spacing.xs,
     marginTop: spacing.xs,
     borderRadius: radii.lg,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    backgroundColor: '#050608',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.floatingPillBorder,
     overflow: 'hidden',
+  },
+  flipCameraPill: {
+    position: 'absolute',
+    top: spacing.sm,
+    right: spacing.sm,
+    width: MIN_TOUCH_TARGET_DP,
+    height: MIN_TOUCH_TARGET_DP,
+    borderRadius: radii.pill,
+    backgroundColor: colors.floatingPillBg,
+    borderWidth: 1,
+    borderColor: colors.floatingPillBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  zoomPillContainer: {
+    position: 'absolute',
+    bottom: spacing.sm,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  zoomPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.floatingPillBg,
+    borderWidth: 1,
+    borderColor: colors.floatingPillBorder,
+    borderRadius: radii.pill,
+    padding: 3,
+    gap: 2,
+  },
+  zoomOption: {
+    minWidth: MIN_TOUCH_TARGET_DP,
+    minHeight: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  zoomOptionActive: {
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  zoomText: {
+    ...typography.monoMetric,
+    fontSize: 12,
+    color: colors.textPrimary,
+  },
+  zoomTextActive: {
+    color: colors.accent,
   },
   shutterFlash: {
     ...StyleSheet.absoluteFillObject,
@@ -878,12 +1132,12 @@ const styles = StyleSheet.create({
   },
   statusToast: {
     position: 'absolute',
-    bottom: spacing.md,
+    bottom: 74,
     alignSelf: 'center',
-    backgroundColor: 'rgba(11, 13, 18, 0.86)',
+    backgroundColor: colors.floatingPillStrongBg,
     borderRadius: radii.pill,
     borderWidth: 1,
-    borderColor: colors.accent,
+    borderColor: colors.floatingPillActiveBorder,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
   },
@@ -893,7 +1147,7 @@ const styles = StyleSheet.create({
   },
   countdownOverlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(11, 13, 18, 0.56)',
+    backgroundColor: 'rgba(8, 9, 12, 0.56)',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
@@ -916,34 +1170,17 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xs,
     gap: spacing.xs,
   },
-  presetChip: {
+  softLightPresetBtn: {
     flex: 1,
-    minHeight: MIN_TOUCH_TARGET_DP,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  presetChipActive: {
-    borderColor: colors.accent,
-    backgroundColor: colors.surfaceElevated,
-  },
-  presetText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-  presetTextActive: {
-    color: colors.accent,
+    paddingHorizontal: spacing.xs,
   },
   stepBtn: {
     minWidth: MIN_TOUCH_TARGET_DP,
     minHeight: MIN_TOUCH_TARGET_DP,
-    borderRadius: radii.sm,
+    borderRadius: radii.pill,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.floatingPillBorder,
+    backgroundColor: colors.floatingPillBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -965,30 +1202,26 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     gap: spacing.xs,
   },
-  opacityGroup: {
-    flex: 1,
+  opacitySegmentPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-  },
-  controlLabel: {
-    ...typography.caption,
-    color: colors.textSecondary,
+    backgroundColor: colors.floatingPillBg,
+    borderWidth: 1,
+    borderColor: colors.floatingPillBorder,
+    borderRadius: radii.pill,
+    padding: 2,
+    gap: 2,
   },
   opacityBtn: {
     minWidth: MIN_TOUCH_TARGET_DP,
     minHeight: MIN_TOUCH_TARGET_DP,
     paddingHorizontal: spacing.xs,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.surface,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   opacityBtnActive: {
-    borderColor: colors.accent,
-    backgroundColor: colors.surfaceElevated,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
   },
   opacityText: {
     ...typography.monoMetric,
@@ -998,35 +1231,15 @@ const styles = StyleSheet.create({
   opacityTextActive: {
     color: colors.accent,
   },
-  mirrorBtn: {
-    minWidth: MIN_TOUCH_TARGET_DP,
-    minHeight: MIN_TOUCH_TARGET_DP,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.surface,
+  overlayTogglesGroup: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mirrorBtnActive: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accent,
-  },
-  mirrorBtnDim: {
-    opacity: 0.65,
-  },
-  mirrorText: {
-    ...typography.caption,
-    color: colors.textPrimary,
-  },
-  mirrorTextActive: {
-    color: colors.textOnAccent,
+    gap: spacing.xs,
   },
   bottomDeck: {
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
-    paddingBottom: spacing.xxl,
+    paddingBottom: spacing.xl,
   },
   shutterDeck: {
     flexDirection: 'row',
@@ -1034,29 +1247,42 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  poseButton: {
+  sideSlotLeft: {
     flex: 1,
+  },
+  posePickerPill: {
     minHeight: MIN_TOUCH_TARGET_DP,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
-    borderRadius: radii.md,
+    borderRadius: radii.lg,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.surface,
+    borderColor: colors.floatingPillBorder,
+    backgroundColor: colors.floatingPillBg,
     justifyContent: 'center',
   },
-  poseButtonTag: {
+  posePickerMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  poseFavBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  posePickerMeta: {
     ...typography.caption,
     fontSize: 10,
     color: colors.accent,
   },
-  poseButtonLabel: {
+  posePickerTitle: {
     ...typography.caption,
     color: colors.textPrimary,
+    fontWeight: '600',
   },
-  shutterButton: {
-    width: 68,
-    height: 68,
+  shutterRing: {
+    width: 74,
+    height: 74,
     borderRadius: radii.pill,
     borderWidth: 3,
     borderColor: colors.textPrimary,
@@ -1073,34 +1299,51 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     backgroundColor: colors.textPrimary,
   },
-  rightDeckActions: {
+  sideSlotRight: {
     flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'flex-end',
+    alignItems: 'center',
     gap: spacing.xs,
   },
-  smallActionBtn: {
+  secondaryActionPill: {
     minHeight: MIN_TOUCH_TARGET_DP,
     paddingHorizontal: spacing.sm,
-    borderRadius: radii.sm,
+    borderRadius: radii.pill,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.surfaceElevated,
+    borderColor: colors.floatingPillBorder,
+    backgroundColor: colors.floatingPillBg,
     justifyContent: 'center',
+    alignItems: 'center',
   },
-  smallActionText: {
+  secondaryActionText: {
     ...typography.caption,
+    color: colors.textPrimary,
+  },
+  countPill: {
+    minWidth: MIN_TOUCH_TARGET_DP,
+    minHeight: MIN_TOUCH_TARGET_DP,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.floatingPillBorder,
+    backgroundColor: colors.floatingPillBg,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  countPillText: {
+    ...typography.monoMetric,
     color: colors.textPrimary,
   },
   resultsChip: {
     minHeight: MIN_TOUCH_TARGET_DP,
     paddingHorizontal: spacing.sm,
-    borderRadius: radii.sm,
+    borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.success,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.floatingPillBg,
     justifyContent: 'center',
+    alignItems: 'center',
   },
   resultsChipText: {
     ...typography.caption,
@@ -1108,7 +1351,7 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(11, 13, 18, 0.84)',
+    backgroundColor: 'rgba(8, 9, 12, 0.86)',
     padding: spacing.md,
     justifyContent: 'flex-end',
   },
@@ -1116,7 +1359,7 @@ const styles = StyleSheet.create({
     maxHeight: '85%',
     backgroundColor: colors.background,
     borderWidth: 1,
-    borderColor: colors.borderSubtle,
+    borderColor: colors.floatingPillBorder,
     borderRadius: radii.lg,
     padding: spacing.lg,
     gap: spacing.md,
@@ -1140,6 +1383,6 @@ const styles = StyleSheet.create({
     color: colors.accent,
   },
   pressed: {
-    opacity: 0.85,
+    opacity: 0.78,
   },
 });

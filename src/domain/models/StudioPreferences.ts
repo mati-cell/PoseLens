@@ -1,4 +1,4 @@
-import type { PoseSubjectGender } from '@domain/models/PoseGuide';
+import type { PoseGuideId, PoseSubjectGender } from '@domain/models/PoseGuide';
 import type { CaptureTimerSeconds } from '@domain/validation/CaptureTimerPolicy';
 import { DEFAULT_OVERLAY_OPACITY } from '@domain/validation/OverlayDisplayPolicy';
 
@@ -12,6 +12,7 @@ export interface StudioPreferences {
   readonly overlayOpacity: number;
   readonly overlayMirrored: boolean;
   readonly selectedPoseId: string | null;
+  readonly favoritePoseIds: readonly PoseGuideId[];
 }
 
 export const DEFAULT_STUDIO_PREFERENCES: StudioPreferences = Object.freeze({
@@ -24,4 +25,5 @@ export const DEFAULT_STUDIO_PREFERENCES: StudioPreferences = Object.freeze({
   overlayOpacity: DEFAULT_OVERLAY_OPACITY,
   overlayMirrored: false,
   selectedPoseId: 'standing_pockets_stride',
+  favoritePoseIds: [],
 });

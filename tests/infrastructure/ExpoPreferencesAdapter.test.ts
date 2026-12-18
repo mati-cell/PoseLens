@@ -26,6 +26,7 @@ describe('ExpoPreferencesAdapter', () => {
           timerSeconds: 5,
           overlayOpacity: 0.7,
           overlayMirrored: true,
+          favoritePoseIds: ['standing_pockets_stride', 'bad_entry', 42],
         }),
       ),
       writeJson: vi.fn(),
@@ -40,6 +41,7 @@ describe('ExpoPreferencesAdapter', () => {
       timerSeconds: 5,
       overlayOpacity: 0.7,
       overlayMirrored: true,
+      favoritePoseIds: ['standing_pockets_stride'],
     });
   });
 
@@ -72,6 +74,7 @@ describe('ExpoPreferencesAdapter', () => {
       overlayOpacity: 0.2,
       overlayMirrored: true,
       selectedPoseId: 'selfie_high_three_quarter',
+      favoritePoseIds: ['selfie_high_three_quarter'],
     });
 
     expect(driver.writeJson).toHaveBeenCalledTimes(1);

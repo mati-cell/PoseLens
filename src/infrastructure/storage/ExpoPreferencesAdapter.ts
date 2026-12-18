@@ -1,6 +1,7 @@
 import type * as FileSystemModule from 'expo-file-system';
 import {
   DEFAULT_STUDIO_PREFERENCES,
+  FavoritePosesPolicy,
   type PreferencesPort,
   type StudioPreferences,
 } from '@domain/index';
@@ -68,6 +69,7 @@ export class ExpoPreferencesAdapter implements PreferencesPort {
           parsed['selectedPoseId'] === null || typeof parsed['selectedPoseId'] === 'string'
             ? parsed['selectedPoseId']
             : DEFAULT_STUDIO_PREFERENCES.selectedPoseId,
+        favoritePoseIds: FavoritePosesPolicy.sanitizeFavoritePoseIds(parsed['favoritePoseIds']),
       };
     } catch {
       return DEFAULT_STUDIO_PREFERENCES;

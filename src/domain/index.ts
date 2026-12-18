@@ -63,6 +63,19 @@ export {
   OVERLAY_OPACITY_PRESETS,
   OverlayDisplayPolicy,
 } from './validation/OverlayDisplayPolicy';
+export {
+  CAMERA_ZOOM_PRESETS,
+  type CameraZoomPreset,
+  CameraZoomPolicy,
+  MAX_CAMERA_ZOOM,
+  MIN_CAMERA_ZOOM,
+} from './validation/CameraZoomPolicy';
+export { FavoritePosesPolicy } from './validation/FavoritePosesPolicy';
+export {
+  type CategoryPosePosition,
+  type PoseNavigationDirection,
+  PoseNavigationPolicy,
+} from './validation/PoseNavigationPolicy';
 export { MAX_SESSION_HISTORY, SessionHistoryPolicy } from './validation/SessionHistoryPolicy';
 export { type ShotComparisonPair, ShotComparisonPolicy } from './validation/ShotComparisonPolicy';
 export {

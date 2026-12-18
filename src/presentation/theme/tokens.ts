@@ -48,10 +48,15 @@ export const typography = {
 } as const;
 
 export const colors = {
-  background: '#0B0D12',
+  background: '#08090C',
   surface: '#141821',
   surfaceElevated: '#1D2330',
   borderSubtle: '#2A3142',
+  floatingPillBg: 'rgba(15, 15, 18, 0.62)',
+  floatingPillStrongBg: 'rgba(15, 15, 18, 0.80)',
+  floatingPillBorder: 'rgba(255, 255, 255, 0.14)',
+  floatingPillActiveBg: 'rgba(245, 166, 35, 0.18)',
+  floatingPillActiveBorder: 'rgba(245, 166, 35, 0.65)',
   textPrimary: '#F4F6FA',
   textSecondary: '#A8B1C2',
   textOnAccent: '#0B0D12',

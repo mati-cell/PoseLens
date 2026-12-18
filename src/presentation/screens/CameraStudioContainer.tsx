@@ -165,20 +165,14 @@ export function CameraStudioContainer({
           facing={facing}
           zoom={zoom}
         />
-        <Pressable
-          onPress={() => setFacing((prev) => (prev === 'front' ? 'back' : 'front'))}
-          accessibilityRole="button"
-          accessibilityLabel="Cambiar cámara frontal o trasera"
-          style={({ pressed }) => [styles.flipButton, pressed && styles.pressed]}
-        >
-          <Text style={styles.flipText}>
-            {facing === 'front' ? 'Frontal' : 'Trasera'}
-          </Text>
-        </Pressable>
       </View>
     ),
     [facing, zoom],
   );
+
+  const toggleFacing = useCallback(() => {
+    setFacing((prev) => (prev === 'front' ? 'back' : 'front'));
+  }, []);
 
   if (!permission || !initialPreferences) {
     return (
@@ -212,6 +206,8 @@ export function CameraStudioContainer({
       coachUseCase={container.coachUseCase}
       curateBurstUseCase={container.curateBurstUseCase}
       renderViewfinder={renderViewfinder}
+      cameraFacing={facing}
+      onToggleCameraFacing={toggleFacing}
       onSoftLightChange={handleSoftLightChange}
       onZoomChange={setZoom}
       onHapticCue={handleHapticCue}
@@ -231,23 +227,6 @@ export function CameraStudioContainer({
 }
 
 const styles = StyleSheet.create({
-  flipButton: {
-    position: 'absolute',
-    top: spacing.sm,
-    right: spacing.sm,
-    zIndex: 10,
-    minHeight: MIN_TOUCH_TARGET_DP,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill,
-    backgroundColor: 'rgba(11, 13, 18, 0.78)',
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    justifyContent: 'center',
-  },
-  flipText: {
-    ...typography.caption,
-    color: colors.textPrimary,
-  },
   centeredScreen: {
     flex: 1,
     backgroundColor: colors.background,

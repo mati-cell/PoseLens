@@ -9,12 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import {
-  type PoseCategory,
-  type PoseGuide,
-  PoseGuideCatalog,
-  type PoseSubjectGender,
-} from '@domain/index';
+import { type PoseCategory, type PoseGuide, PoseGuideCatalog } from '@domain/index';
 import { POSE_OVERLAY_ASSETS } from '@presentation/assets/poseOverlays';
 import {
   colors,
@@ -27,27 +22,23 @@ import {
 export interface PosePickerModalProps {
   readonly visible: boolean;
   readonly activeGuide: PoseGuide | null;
-  readonly subjectGender: PoseSubjectGender;
-  readonly onChangeSubjectGender: (gender: PoseSubjectGender) => void;
   readonly onSelectGuide: (guide: PoseGuide | null) => void;
   readonly onClose: () => void;
 }
 
 const POSE_CATEGORIES: readonly { readonly id: 'ALL' | PoseCategory; readonly label: string }[] = [
   { id: 'ALL', label: 'Todas' },
-  { id: 'PORTRAIT', label: 'Retrato' },
-  { id: 'SELFIE', label: 'Selfie' },
-  { id: 'MIRROR', label: 'Espejo' },
+  { id: 'STANDING', label: 'De pie' },
+  { id: 'LEANING', label: 'Apoyado' },
   { id: 'SEATED', label: 'Sentado' },
-  { id: 'SOLO', label: 'Solo' },
-  { id: 'COUPLE', label: 'Dúo' },
+  { id: 'WALKING', label: 'Caminando' },
+  { id: 'MIRROR', label: 'Espejo' },
+  { id: 'SELFIE', label: 'Selfie' },
 ];
 
 export function PosePickerModal({
   visible,
   activeGuide,
-  subjectGender,
-  onChangeSubjectGender,
   onSelectGuide,
   onClose,
 }: PosePickerModalProps): React.JSX.Element {
@@ -55,24 +46,21 @@ export function PosePickerModal({
   const [searchQuery, setSearchQuery] = useState('');
   const [inspectedGuide, setInspectedGuide] = useState<PoseGuide | null>(null);
 
-  const genderGuides = useMemo(
-    () => PoseGuideCatalog.getByGender(subjectGender),
-    [subjectGender],
-  );
+  const allGuides = useMemo(() => PoseGuideCatalog.getAll(), []);
   const visibleGuides = useMemo(() => {
     const byCategory =
-      category === 'ALL'
-        ? genderGuides
-        : genderGuides.filter((guide) => guide.category === category);
+      category === 'ALL' ? allGuides : PoseGuideCatalog.getByCategory(category);
     const q = searchQuery.trim().toLowerCase();
     if (q.length === 0) {
       return byCategory;
     }
     return byCategory.filter(
       (g) =>
-        g.title.toLowerCase().includes(q) || g.framingHint.toLowerCase().includes(q),
+        g.title.toLowerCase().includes(q) ||
+        g.subjectCue.toLowerCase().includes(q) ||
+        g.photographerCue.toLowerCase().includes(q),
     );
-  }, [category, genderGuides, searchQuery]);
+  }, [allGuides, category, searchQuery]);
 
   const handleClose = (): void => {
     setInspectedGuide(null);
@@ -85,7 +73,7 @@ export function PosePickerModal({
         <View style={styles.sheet}>
           <View style={styles.header}>
             <Text style={styles.title}>
-              {inspectedGuide ? inspectedGuide.title : 'Elige una pose'}
+              {inspectedGuide ? inspectedGuide.title : 'Catálogo de poses'}
             </Text>
             <Pressable
               onPress={inspectedGuide ? () => setInspectedGuide(null) : handleClose}
@@ -105,7 +93,14 @@ export function PosePickerModal({
                   resizeMode="contain"
                 />
               </View>
-              <Text style={styles.detailHint}>{inspectedGuide.framingHint}</Text>
+
+              <View style={styles.cueCard}>
+                <Text style={styles.cueHeading}>Qué hacer</Text>
+                <Text style={styles.cueBody}>{inspectedGuide.subjectCue}</Text>
+                <Text style={[styles.cueHeading, styles.cueGap]}>Tip de cámara</Text>
+                <Text style={styles.cueBody}>{inspectedGuide.photographerCue}</Text>
+              </View>
+
               <Pressable
                 onPress={() => {
                   onSelectGuide(inspectedGuide);
@@ -120,33 +115,10 @@ export function PosePickerModal({
             </View>
           ) : (
             <>
-              <View style={styles.genderRow}>
-                {(['MALE', 'FEMALE'] as const).map((g) => {
-                  const selected = subjectGender === g;
-                  return (
-                    <Pressable
-                      key={g}
-                      onPress={() => onChangeSubjectGender(g)}
-                      accessibilityRole="tab"
-                      accessibilityState={{ selected }}
-                      style={({ pressed }) => [
-                        styles.genderBtn,
-                        selected && styles.genderBtnActive,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text style={[styles.genderText, selected && styles.genderTextActive]}>
-                        {g === 'MALE' ? 'Hombre' : 'Mujer'}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
               <TextInput
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                placeholder="Describe tu toma…"
+                placeholder="Buscar pose (ej. bolsillo, espejo, selfie…)"
                 placeholderTextColor={colors.textSecondary}
                 style={styles.searchInput}
                 accessibilityLabel="Buscar pose"
@@ -196,14 +168,14 @@ export function PosePickerModal({
                     pressed && styles.pressed,
                   ]}
                 >
-                  <Text style={styles.cardTitle}>Sin guía (cámara libre)</Text>
-                  <Text style={styles.freeSubtext}>Solo cuadrícula y coach AI</Text>
+                  <Text style={styles.cardTitle}>Sin overlay (cámara limpia)</Text>
+                  <Text style={styles.freeSubtext}>Solo grilla y disparo</Text>
                 </Pressable>
 
                 <View style={styles.grid}>
                   {visibleGuides.length === 0 ? (
                     <Text style={styles.freeSubtext}>
-                      Próximamente: poses con vestimenta uniforme para esta selección.
+                      No se encontraron poses para tu búsqueda.
                     </Text>
                   ) : (
                     visibleGuides.map((guide) => {
@@ -279,31 +251,6 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.accent,
   },
-  genderRow: {
-    flexDirection: 'row',
-    gap: spacing.xs,
-  },
-  genderBtn: {
-    flex: 1,
-    minHeight: MIN_TOUCH_TARGET_DP,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  genderBtnActive: {
-    borderColor: colors.accent,
-    backgroundColor: colors.surfaceElevated,
-  },
-  genderText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-  genderTextActive: {
-    color: colors.accent,
-  },
   searchInput: {
     minHeight: MIN_TOUCH_TARGET_DP,
     backgroundColor: colors.surface,
@@ -376,10 +323,11 @@ const styles = StyleSheet.create({
     borderColor: colors.accent,
   },
   cardImageWrap: {
-    height: 170,
+    height: 175,
     backgroundColor: '#07080B',
     borderRadius: radii.sm,
     overflow: 'hidden',
+    padding: spacing.xs,
   },
   cardImage: {
     width: '100%',
@@ -409,10 +357,23 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  detailHint: {
+  cueCard: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: radii.md,
+    padding: spacing.md,
+  },
+  cueHeading: {
+    ...typography.caption,
+    color: colors.accent,
+  },
+  cueGap: {
+    marginTop: spacing.sm,
+  },
+  cueBody: {
     ...typography.body,
     color: colors.textPrimary,
-    textAlign: 'center',
   },
   usePoseButton: {
     minHeight: MIN_TOUCH_TARGET_DP,

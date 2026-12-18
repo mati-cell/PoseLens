@@ -12,7 +12,14 @@ export type {
   FramingZoneKind,
   StudioCaptureMode,
 } from './models/FramingGuideZone';
-export type { PoseCategory, PoseConnection, PoseGuide, PoseLandmark, PoseOverlayKey, PoseSubjectGender } from './models/PoseGuide';
+export {
+  POSE_GUIDE_IDS,
+  type PoseCategory,
+  type PoseGuide,
+  type PoseGuideId,
+  type PoseOverlayKey,
+  type PoseSubjectGender,
+} from './models/PoseGuide';
 export { PoseGuideCatalog } from './models/PoseGuideCatalog';
 export type { CuratedShotResult, ShotCandidate } from './models/ShotCandidate';
 export type { SoftLightConfig, SoftLightPreset } from './models/SoftLightConfig';
@@ -49,6 +56,13 @@ export {
 } from './validation/FramingZonePolicy';
 export { CurationPolicy, MAX_POST_PICKS } from './validation/CurationPolicy';
 export { type BurstCurationMetrics, CurationStats } from './validation/CurationStats';
+export {
+  DEFAULT_OVERLAY_OPACITY,
+  MAX_OVERLAY_OPACITY,
+  MIN_OVERLAY_OPACITY,
+  OVERLAY_OPACITY_PRESETS,
+  OverlayDisplayPolicy,
+} from './validation/OverlayDisplayPolicy';
 export { MAX_SESSION_HISTORY, SessionHistoryPolicy } from './validation/SessionHistoryPolicy';
 export { type ShotComparisonPair, ShotComparisonPolicy } from './validation/ShotComparisonPolicy';
 export {

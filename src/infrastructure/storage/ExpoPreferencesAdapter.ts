@@ -56,6 +56,18 @@ export class ExpoPreferencesAdapter implements PreferencesPort {
           parsed['subjectGender'] === 'FEMALE' || parsed['subjectGender'] === 'MALE'
             ? parsed['subjectGender']
             : DEFAULT_STUDIO_PREFERENCES.subjectGender,
+        overlayOpacity:
+          typeof parsed['overlayOpacity'] === 'number'
+            ? parsed['overlayOpacity']
+            : DEFAULT_STUDIO_PREFERENCES.overlayOpacity,
+        overlayMirrored:
+          typeof parsed['overlayMirrored'] === 'boolean'
+            ? parsed['overlayMirrored']
+            : DEFAULT_STUDIO_PREFERENCES.overlayMirrored,
+        selectedPoseId:
+          parsed['selectedPoseId'] === null || typeof parsed['selectedPoseId'] === 'string'
+            ? parsed['selectedPoseId']
+            : DEFAULT_STUDIO_PREFERENCES.selectedPoseId,
       };
     } catch {
       return DEFAULT_STUDIO_PREFERENCES;

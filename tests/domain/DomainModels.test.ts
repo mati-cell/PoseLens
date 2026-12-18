@@ -11,22 +11,19 @@ describe('Domain Models', () => {
     expect(CURATED_SHOT_CATEGORIES).toEqual(expected);
   });
 
-  it('supports constructing a PoseGuide with normalized landmarks', () => {
+  it('supports constructing a PoseGuide with subjectCue and photographerCue', () => {
     const guide: PoseGuide = {
-      id: 'portrait-rule-of-thirds',
-      title: 'Portrait Rule of Thirds',
-      category: 'PORTRAIT',
+      id: 'standing_pockets_stride',
+      title: 'Bolsillos + paso',
+      category: 'STANDING',
       subjectGender: 'MALE',
-      overlayKey: 'portrait_classic',
-      framingHint: 'Align eyes along the upper third line and tilt chin slightly down.',
-      landmarks: [
-        { x: 0.5, y: 0.33, label: 'eye-line' },
-        { x: 0.5, y: 0.55, label: 'shoulder-center' },
-      ],
+      overlayKey: 'standing_pockets_stride',
+      subjectCue: 'Una mano en el bolsillo del pantalón, la otra suelta, un pie adelante y torso en 3/4.',
+      photographerCue: 'Tomar desde la altura de la cintura/pecho, dejando aire arriba.',
     };
 
-    expect(guide.category).toBe('PORTRAIT');
-    expect(guide.landmarks).toHaveLength(2);
+    expect(guide.category).toBe('STANDING');
+    expect(guide.overlayKey).toBe('standing_pockets_stride');
   });
 
   it('supports constructing CoachingFeedback and CuratedShotResult', () => {

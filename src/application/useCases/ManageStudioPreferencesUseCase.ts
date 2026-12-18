@@ -2,6 +2,7 @@ import type { StudioPreferences } from '@domain/models/StudioPreferences';
 import type { PreferencesPort } from '@domain/ports/PreferencesPort';
 import { MAX_BURST_SHOTS, MIN_BURST_SHOTS } from '@domain/validation/BurstValidator';
 import { CaptureTimerPolicy } from '@domain/validation/CaptureTimerPolicy';
+import { OverlayDisplayPolicy } from '@domain/validation/OverlayDisplayPolicy';
 
 function clampBurstCount(count: number): number {
   if (!Number.isFinite(count)) {
@@ -18,6 +19,12 @@ function sanitizePreferences(prefs: StudioPreferences): StudioPreferences {
     burstCount: clampBurstCount(prefs.burstCount),
     hasCompletedOnboarding: Boolean(prefs.hasCompletedOnboarding),
     subjectGender: prefs.subjectGender === 'FEMALE' ? 'FEMALE' : 'MALE',
+    overlayOpacity: OverlayDisplayPolicy.clampOpacity(prefs.overlayOpacity),
+    overlayMirrored: Boolean(prefs.overlayMirrored),
+    selectedPoseId:
+      typeof prefs.selectedPoseId === 'string' && prefs.selectedPoseId.trim().length > 0
+        ? prefs.selectedPoseId.trim()
+        : null,
   });
 }
 

@@ -2,6 +2,7 @@ import type { StudioPreferences } from '@domain/models/StudioPreferences';
 import type { PreferencesPort } from '@domain/ports/PreferencesPort';
 import { MAX_BURST_SHOTS, MIN_BURST_SHOTS } from '@domain/validation/BurstValidator';
 import { CaptureTimerPolicy } from '@domain/validation/CaptureTimerPolicy';
+import { FavoritePosesPolicy } from '@domain/validation/FavoritePosesPolicy';
 import { OverlayDisplayPolicy } from '@domain/validation/OverlayDisplayPolicy';
 
 function clampBurstCount(count: number): number {
@@ -25,6 +26,7 @@ function sanitizePreferences(prefs: StudioPreferences): StudioPreferences {
       typeof prefs.selectedPoseId === 'string' && prefs.selectedPoseId.trim().length > 0
         ? prefs.selectedPoseId.trim()
         : null,
+    favoritePoseIds: FavoritePosesPolicy.sanitizeFavoritePoseIds(prefs.favoritePoseIds),
   });
 }
 

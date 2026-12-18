@@ -16,6 +16,7 @@ describe('ManageStudioPreferencesUseCase', () => {
         overlayOpacity: 2.5,
         overlayMirrored: true,
         selectedPoseId: 'leaning_wall_shoulder',
+        favoritePoseIds: ['leaning_wall_shoulder', 'invalid_id', 'leaning_wall_shoulder'],
       }),
       save: vi.fn().mockResolvedValue(undefined),
     };
@@ -32,6 +33,7 @@ describe('ManageStudioPreferencesUseCase', () => {
     expect(loaded.overlayOpacity).toBe(0.9);
     expect(loaded.overlayMirrored).toBe(true);
     expect(loaded.selectedPoseId).toBe('leaning_wall_shoulder');
+    expect(loaded.favoritePoseIds).toEqual(['leaning_wall_shoulder']);
   });
 
   it('normalizes and persists preferences via PreferencesPort', async () => {
@@ -47,12 +49,14 @@ describe('ManageStudioPreferencesUseCase', () => {
       burstCount: 1,
       overlayOpacity: 0.01,
       overlayMirrored: true,
+      favoritePoseIds: ['standing_arms_relaxed', 'selfie_hand_chin'],
     });
 
     expect(saved.timerSeconds).toBe(5);
     expect(saved.burstCount).toBe(2);
     expect(saved.overlayOpacity).toBe(0.1);
     expect(saved.overlayMirrored).toBe(true);
+    expect(saved.favoritePoseIds).toEqual(['standing_arms_relaxed', 'selfie_hand_chin']);
     expect(port.save).toHaveBeenCalledWith(saved);
   });
 });

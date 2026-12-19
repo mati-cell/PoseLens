@@ -64,6 +64,16 @@ export {
   OverlayDisplayPolicy,
 } from './validation/OverlayDisplayPolicy';
 export {
+  DEFAULT_OVERLAY_TRANSFORM,
+  MAX_OVERLAY_SCALE,
+  MAX_OVERLAY_TRANSLATE_FRACTION,
+  MIN_OVERLAY_SCALE,
+  type OverlayTransform,
+  OverlayTransformPolicy,
+  resetOverlayTransform,
+  type ViewportDimensions,
+} from './validation/OverlayTransformPolicy';
+export {
   CAMERA_ZOOM_PRESETS,
   type CameraZoomPreset,
   CameraZoomPolicy,

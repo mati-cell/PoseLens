@@ -1,28 +1,30 @@
 # PoseLens
 
-**PoseLens** is a mobile photography assistant built with Clean Architecture and TypeScript. It combines real-time pose direction, screen-based Soft Light for low-light selfies, live AI coaching powered by Google Gemini, and intelligent burst curation to help users capture and select their best shots effortlessly.
+**PoseLens** is a mobile pose-direction studio and photography assistant built with Clean Architecture and TypeScript. It centers capture around a curated 28-pose visual mannequin catalog overlaid transparently on a live viewfinder, paired with tactile overlay gestures, screen-based Soft Light, optional Gemini live coaching, and intelligent burst curation (`POST` / `KEEP` / `DELETE`).
 
 ---
 
 ## Core Capabilities
 
-- **Pose Overlays & Category Filters**: Rule-of-thirds viewfinder brackets and normalized landmark guides across `PORTRAIT`, `SELFIE`, `SOLO`, and `COUPLE` compositions.
-- **Live AI Coach**: Real-time frame analysis with configurable polling and concise, actionable posture and framing cues powered by Google Gemini and hands-free voice guidance (`expo-speech`).
-- **Soft Light**: Adjustable screen fill-light with Kelvin color temperature presets (`WARM`, `GOLDEN_HOUR`, `NEUTRAL`, `COOL`), intensity controls, and automatic device brightness synchronization.
-- **Best Shots Curation**: Automated burst evaluation for sequences of 2 to 10 photos, classifying each candidate into `POST`, `KEEP`, or `DELETE` with visual thumbnails, category filters, gallery export, and batch cleanup.
+- **28-Pose Male Visual Catalog & Overlays**: Curated guide library across 6 categories (`STANDING` · 6, `LEANING` · 5, `SEATED` · 5, `WALKING` · 4, `MIRROR` · 4, `SELFIE` · 4), each paired with a unified matte warm-ivory sculptural mannequin transparent overlay (`540×960` px RGBA) and subtle slate-gray architectural support references where needed.
+- **iOS-Style Minimalist Camera Studio**: Edge-to-edge viewfinder with floating dark translucent pills (`rgba(15, 15, 18, 0.62)` and hairline borders), an animated iPhone-style shutter with `expo-haptics` feedback, camera zoom selector (`1×`, `1.5×`, `2×`), quick opacity presets (`20% | 45% | 70%`), horizontal mirroring, rule-of-thirds grid, and capture countdown timer (`0s`, `3s`, `5s`, `10s`).
+- **Tactile Overlay Gestures (`Drag & Pinch` + `Reset`)**: Smooth one-finger pan and two-finger pinch scaling directly on the pose guide with viewport-safe clamping (`0.6×–1.8×`), mirror-invariant screen drag (`overlayMirrored`), double-tap or contextual floating `Reset` button, and automatic reset when switching poses.
+- **In-Viewfinder Navigation & Persisted Favorites**: Previous/next category arrows for rapid pose switching without leaving the camera, a collapsible top chip displaying `subjectCue` and `photographerCue`, and persistent `favoritePoseIds` with a dedicated `Favoritas` filter in `PosePickerModal`.
+- **On-Demand AI Coach & Soft Light**: Optional live framing coaching powered by Google Gemini with hands-free voice guidance (`expo-speech`) and adjustable screen fill-light presets (`WARM`, `GOLDEN_HOUR`, `NEUTRAL`, `COOL`) synced with device brightness.
+- **Best Shots Burst Curation**: Automated burst evaluation for sequences of 2 to 10 photos, classifying each shot into `POST`, `KEEP`, or `DELETE` with gallery save/discard actions and session history tracking.
 
 ---
 
 ## Architecture
 
-PoseLens is structured around **Clean Architecture** and **Ports & Adapters**, ensuring that core photography rules and AI orchestration remain completely decoupled from React Native UI and third-party SDKs. Layer boundaries are automatically enforced by static architecture tests in CI.
+PoseLens is structured around **Clean Architecture** and **Ports & Adapters**, ensuring that domain policies and application orchestration remain completely decoupled from React Native UI and Expo/Gemini SDKs. Dependency boundaries and overlay asset integrity are enforced automatically by static Vitest checks.
 
 ```mermaid
 flowchart TD
-    P["Presentation Layer<br/>(StudioScreen, CameraStudioContainer, PoseOverlayCanvas, SoftLightOverlay, BurstCurationSheet)"]
-    A["Application Layer<br/>(CoachPoseSessionUseCase, CurateBurstUseCase, AdjustSoftLightUseCase, ManageCuratedShotUseCase)"]
-    D["Domain Layer<br/>(Entities, Policies, BurstValidator, CurationPolicy, Service Ports)"]
-    I["Infrastructure Layer<br/>(Gemini Adapters, Expo Speech, Image Manipulator, Brightness, Media Library)"]
+    P["Presentation Layer<br/>(StudioScreen, CameraStudioContainer, PoseOverlayCanvas, PosePickerModal, SoftLightOverlay, BurstCurationSheet)"]
+    A["Application Layer<br/>(ManageStudioPreferencesUseCase, CoachPoseSessionUseCase, CurateBurstUseCase, AdjustSoftLightUseCase, ManageCuratedShotUseCase, ManageSessionHistoryUseCase)"]
+    D["Domain Layer<br/>(PoseGuideCatalog, StudioPreferences, OverlayTransformPolicy, OverlayDisplayPolicy, FavoritePosesPolicy, PoseNavigationPolicy, CameraZoomPolicy, BurstValidator, CurationPolicy)"]
+    I["Infrastructure Layer<br/>(Gemini Adapters, ExpoPreferencesAdapter, ExpoHapticsAdapter, ExpoImageNormalizerAdapter, ExpoSpeech, ExpoBrightness, MediaLibrary)"]
 
     P --> A
     A --> D
@@ -33,20 +35,20 @@ flowchart TD
 
 | Layer | Directory | Responsibility |
 | :--- | :--- | :--- |
-| **Domain** | `src/domain/` | Pure business entities (`PoseGuide`, `CoachingFeedback`, `ShotCandidate`, `SoftLightConfig`), deterministic rules (`BurstValidator`, `CurationPolicy`, `SoftLightPolicy`, `ImagePayloadPolicy`), and service ports (`PoseCoachPort`, `PhotoCuratorPort`, `VoiceGuidancePort`, `PhotoLibraryPort`). Zero external dependencies. |
-| **Application** | `src/application/` | Use cases coordinating domain rules and ports (`CoachPoseSessionUseCase`, `CurateBurstUseCase`, `AdjustSoftLightUseCase`, `ManageCuratedShotUseCase`). |
-| **Infrastructure** | `src/infrastructure/` | Concrete adapters for Google Gemini API (`GeminiHttpClient`, `GeminiPoseCoachAdapter`, `GeminiPhotoCuratorAdapter`, `GeminiResponseParser`), `expo-speech`, `expo-image-manipulator`, `expo-brightness`, `expo-file-system`, and `expo-media-library`. |
-| **Presentation** | `src/presentation/` | Expo / React Native views, live camera viewfinder container, pose overlays, Soft Light frame, and burst curation sheet. |
+| **Domain** | `src/domain/` | Pure business entities (`PoseGuide`, `PoseGuideCatalog`, `StudioPreferences`, `CoachingFeedback`, `ShotCandidate`, `SoftLightConfig`), deterministic validation policies (`OverlayTransformPolicy`, `OverlayDisplayPolicy`, `FavoritePosesPolicy`, `PoseNavigationPolicy`, `CameraZoomPolicy`, `BurstValidator`, `CurationPolicy`, `SoftLightPolicy`, `ImagePayloadPolicy`), and service ports. Zero external framework dependencies. |
+| **Application** | `src/application/` | Use cases coordinating domain policies and ports (`ManageStudioPreferencesUseCase`, `CoachPoseSessionUseCase`, `CurateBurstUseCase`, `AdjustSoftLightUseCase`, `ManageCuratedShotUseCase`, `ManageSessionHistoryUseCase`). |
+| **Infrastructure** | `src/infrastructure/` | Concrete adapters for Google Gemini (`GeminiHttpClient`, `GeminiPoseCoachAdapter`, `GeminiPhotoCuratorAdapter`, `GeminiResponseParser`), `expo-file-system`, `expo-media-library`, `expo-image-manipulator`, `expo-brightness`, `expo-speech`, and `expo-haptics`. |
+| **Presentation** | `src/presentation/` | Design tokens, SVG icons (`StudioIcons`), camera container (`CameraStudioContainer`), iOS-inspired `StudioScreen`, tactile `PoseOverlayCanvas`, `PosePickerModal`, `SoftLightOverlay`, `SessionHistoryModal`, and `BurstCurationSheet`. |
 
 ---
 
 ## Tech Stack
 
-- **Framework**: React Native + Expo (SDK 54) + TypeScript (`strict` mode)
-- **Native Modules**: `expo-camera`, `expo-speech`, `expo-image-manipulator`, `expo-brightness`, `expo-file-system`, `expo-media-library`, `expo-haptics`, `react-native-svg`
-- **Testing & Quality**: Vitest (88 unit, integration & architecture boundary tests), ESLint, TypeScript strict checks, GitHub Actions CI
-- **AI & Coaching**: Google Gemini API (multimodal frame analysis & structured JSON curation)
-- **Architecture**: Clean Architecture, SOLID principles, Ports & Adapters
+- **Framework**: React Native + Expo (SDK 54) + TypeScript (`strict` & `exactOptionalPropertyTypes` enabled)
+- **Native Modules**: `expo-camera`, `expo-haptics`, `expo-speech`, `expo-image-manipulator`, `expo-brightness`, `expo-file-system`, `expo-media-library`, `react-native-svg`
+- **Testing & Quality**: Vitest (38 test files / 119 unit, integration & architecture boundary tests), ESLint, TypeScript checks, Android bundle export verification
+- **AI & Curation**: Google Gemini API (multimodal frame analysis & structured JSON burst curation)
+- **Architecture**: Clean Architecture, SOLID principles, Selective TDD (Red → Green → Refactor)
 
 ---
 
@@ -54,6 +56,7 @@ flowchart TD
 
 ```text
 PoseLens/
+├── assets/poses/            # 28 transparent RGBA mannequin overlays (540×960 px)
 ├── .github/workflows/ci.yml # Automated CI (typecheck + unit & boundary tests)
 ├── App.tsx                  # Root application shell
 ├── index.ts                 # Expo root component registration
@@ -61,12 +64,13 @@ PoseLens/
 │   ├── domain/              # Pure models, errors, ports, and deterministic policies
 │   ├── application/         # Use cases & orchestration services
 │   ├── infrastructure/      # Gemini HTTP/JSON adapters, Expo drivers & composition root
-│   └── presentation/        # Design tokens, screens & studio UI components
+│   └── presentation/        # Design tokens, SVG icons, screens & studio UI components
 ├── tests/
-│   ├── architecture/        # Static Clean Architecture dependency boundary tests
-│   ├── domain/              # Unit tests for domain models, validators & policies
+│   ├── architecture/        # LayerBoundaries & OverlayAssetsIntegrity suite
+│   ├── domain/              # Strict TDD unit tests for domain models & policies
 │   ├── application/         # Unit tests for application use cases
-│   └── infrastructure/      # Unit tests for Gemini parser & Expo adapters
+│   ├── infrastructure/      # Unit tests for Gemini parser & Expo adapters
+│   └── integration/         # End-to-end pipeline verification tests
 ├── .env.example             # Environment variable template
 ├── app.json
 ├── tsconfig.json
@@ -82,7 +86,7 @@ PoseLens/
 
 - Node.js `>= 20`
 - npm `>= 10`
-- A Google Gemini API key
+- A Google Gemini API key (required for optional Live AI Coach & Best Shots curation)
 
 ### Local Setup
 
@@ -107,11 +111,12 @@ PoseLens/
 
    Update `.env` with your `EXPO_PUBLIC_GEMINI_API_KEY`.
 
-4. **Run tests & type checks**
+4. **Run tests, lint & type checks**
 
    ```bash
-   npm test
+   npm run lint
    npm run typecheck
+   npm test
    ```
 
 5. **Start the Expo development server**

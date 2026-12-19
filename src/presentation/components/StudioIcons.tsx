@@ -126,3 +126,26 @@ export function GridMarkIcon({ size = 16, color = '#F4F6FA' }: IconProps): React
     </Svg>
   );
 }
+
+export function ResetTransformIcon({
+  size = 15,
+  color = '#F4F6FA',
+}: IconProps): React.JSX.Element {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M4 9V4H9"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M4.6 8.6C6.1 5.9 8.9 4.2 12.2 4.2C16.7 4.2 20.2 7.7 20.2 12.1C20.2 16.5 16.7 20 12.2 20C8.4 20 5.3 17.4 4.5 13.8"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+      />
+    </Svg>
+  );
+}

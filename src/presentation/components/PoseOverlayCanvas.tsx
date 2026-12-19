@@ -1,13 +1,30 @@
-import React, { useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Animated,
+  Easing,
+  Image,
+  type LayoutChangeEvent,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import {
   type CoachingFeedback,
+  DEFAULT_OVERLAY_TRANSFORM,
+  type OverlayTransform,
+  OverlayTransformPolicy,
   type PoseCategory,
   type PoseGuide,
   PoseNavigationPolicy,
+  resetOverlayTransform,
+  type ViewportDimensions,
 } from '@domain/index';
 import { POSE_OVERLAY_ASSETS } from '@presentation/assets/poseOverlays';
-import { ChevronIcon } from '@presentation/components/StudioIcons';
+import { ChevronIcon, ResetTransformIcon } from '@presentation/components/StudioIcons';
 import {
   colors,
   MIN_TOUCH_TARGET_DP,
@@ -25,6 +42,21 @@ const CATEGORY_SHORT_LABELS: Record<PoseCategory, string> = {
   SELFIE: 'Selfie',
 };
 
+const DOUBLE_TAP_WINDOW_MS = 260;
+const TAP_MOVEMENT_THRESHOLD_PX = 6;
+const RESET_ANIMATION_MS = 160;
+
+type GestureMode = 'NONE' | 'PAN' | 'PINCH';
+
+interface GestureAnchor {
+  readonly touchX: number;
+  readonly touchY: number;
+  readonly midX: number;
+  readonly midY: number;
+  readonly dist: number;
+  readonly baseTransform: OverlayTransform;
+}
+
 export interface PoseOverlayCanvasProps {
   readonly guide: PoseGuide | null;
   readonly showGrid?: boolean;
@@ -36,6 +68,7 @@ export interface PoseOverlayCanvasProps {
   readonly coachError?: string | null;
   readonly liveCoachActive?: boolean;
   readonly onStepPose?: ((direction: 'PREV' | 'NEXT') => void) | undefined;
+  readonly onHapticCue?: ((kind: 'light' | 'success') => void) | undefined;
   readonly topRightReservation?: boolean;
 }
 
@@ -50,15 +83,279 @@ export function PoseOverlayCanvas({
   coachError = null,
   liveCoachActive = false,
   onStepPose,
+  onHapticCue,
   topRightReservation = false,
 }: PoseOverlayCanvasProps): React.JSX.Element {
   const [cueExpanded, setCueExpanded] = useState(false);
+  const [isTransformed, setIsTransformed] = useState(false);
+  const [reduceMotionEnabled, setReduceMotionEnabled] = useState(false);
+
+  const canInteractRef = useRef(false);
+  canInteractRef.current = Boolean(guide && showOverlay);
+
+  const hapticCueRef = useRef(onHapticCue);
+  hapticCueRef.current = onHapticCue;
+
+  const viewportRef = useRef<ViewportDimensions>({ width: 0, height: 0 });
+  const transformRef = useRef<OverlayTransform>(DEFAULT_OVERLAY_TRANSFORM);
+  const isTransformedRef = useRef(false);
+
+  const animTranslateX = useRef(new Animated.Value(0)).current;
+  const animTranslateY = useRef(new Animated.Value(0)).current;
+  const animScale = useRef(new Animated.Value(1)).current;
+
+  const gestureModeRef = useRef<GestureMode>('NONE');
+  const movedDuringTapRef = useRef(false);
+  const lastTapEpochRef = useRef(0);
+  const gestureAnchorRef = useRef<GestureAnchor>({
+    touchX: 0,
+    touchY: 0,
+    midX: 0,
+    midY: 0,
+    dist: 1,
+    baseTransform: DEFAULT_OVERLAY_TRANSFORM,
+  });
+
+  const prevGuideIdRef = useRef<string | undefined>(guide?.id);
+
+  useEffect(() => {
+    let mounted = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (mounted) {
+        setReduceMotionEnabled(enabled);
+      }
+    });
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
+      setReduceMotionEnabled(enabled);
+    });
+    return () => {
+      mounted = false;
+      sub.remove();
+    };
+  }, []);
+
+  const syncAnimatedValuesImmediate = useCallback(
+    (next: OverlayTransform) => {
+      transformRef.current = next;
+      animTranslateX.setValue(next.translateX);
+      animTranslateY.setValue(next.translateY);
+      animScale.setValue(next.scale);
+
+      const transformedNow = OverlayTransformPolicy.isTransformed(next);
+      if (transformedNow !== isTransformedRef.current) {
+        isTransformedRef.current = transformedNow;
+        setIsTransformed(transformedNow);
+      }
+    },
+    [animScale, animTranslateX, animTranslateY],
+  );
+
+  useEffect(() => {
+    if (prevGuideIdRef.current !== guide?.id) {
+      prevGuideIdRef.current = guide?.id;
+      syncAnimatedValuesImmediate(resetOverlayTransform());
+    }
+  }, [guide?.id, syncAnimatedValuesImmediate]);
+
+  const handleResetTransform = useCallback(() => {
+    const clean = resetOverlayTransform();
+    transformRef.current = clean;
+    isTransformedRef.current = false;
+    setIsTransformed(false);
+    hapticCueRef.current?.('light');
+
+    if (reduceMotionEnabled) {
+      animTranslateX.setValue(0);
+      animTranslateY.setValue(0);
+      animScale.setValue(1);
+      return;
+    }
+
+    Animated.parallel([
+      Animated.timing(animTranslateX, {
+        toValue: 0,
+        duration: RESET_ANIMATION_MS,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(animTranslateY, {
+        toValue: 0,
+        duration: RESET_ANIMATION_MS,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(animScale, {
+        toValue: 1,
+        duration: RESET_ANIMATION_MS,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [animScale, animTranslateX, animTranslateY, reduceMotionEnabled]);
+
+  const handleResetRef = useRef(handleResetTransform);
+  handleResetRef.current = handleResetTransform;
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => canInteractRef.current,
+        onMoveShouldSetPanResponder: () => canInteractRef.current,
+        onPanResponderTerminationRequest: () => true,
+        onPanResponderGrant: (evt) => {
+          movedDuringTapRef.current = false;
+          const touches = evt.nativeEvent.touches;
+
+          if (touches.length >= 2) {
+            const t0 = touches[0]!;
+            const t1 = touches[1]!;
+            gestureModeRef.current = 'PINCH';
+            movedDuringTapRef.current = true;
+            gestureAnchorRef.current = {
+              touchX: 0,
+              touchY: 0,
+              midX: (t0.pageX + t1.pageX) / 2,
+              midY: (t0.pageY + t1.pageY) / 2,
+              dist: Math.max(Math.hypot(t1.pageX - t0.pageX, t1.pageY - t0.pageY), 10),
+              baseTransform: transformRef.current,
+            };
+            return;
+          }
+
+          if (touches.length === 1) {
+            const t0 = touches[0]!;
+            gestureModeRef.current = 'PAN';
+            gestureAnchorRef.current = {
+              touchX: t0.pageX,
+              touchY: t0.pageY,
+              midX: t0.pageX,
+              midY: t0.pageY,
+              dist: 1,
+              baseTransform: transformRef.current,
+            };
+          }
+        },
+        onPanResponderMove: (evt) => {
+          if (!canInteractRef.current) {
+            return;
+          }
+
+          const touches = evt.nativeEvent.touches;
+          if (touches.length >= 2) {
+            const t0 = touches[0]!;
+            const t1 = touches[1]!;
+            const dist = Math.max(Math.hypot(t1.pageX - t0.pageX, t1.pageY - t0.pageY), 10);
+            const midX = (t0.pageX + t1.pageX) / 2;
+            const midY = (t0.pageY + t1.pageY) / 2;
+            movedDuringTapRef.current = true;
+
+            if (gestureModeRef.current !== 'PINCH') {
+              gestureModeRef.current = 'PINCH';
+              gestureAnchorRef.current = {
+                touchX: 0,
+                touchY: 0,
+                midX,
+                midY,
+                dist,
+                baseTransform: transformRef.current,
+              };
+              return;
+            }
+
+            const anchor = gestureAnchorRef.current;
+            const ratio = dist / anchor.dist;
+            const scaled = OverlayTransformPolicy.applyPinchScale(
+              anchor.baseTransform,
+              ratio,
+              viewportRef.current,
+            );
+            const next = OverlayTransformPolicy.applyPanDelta(
+              scaled,
+              midX - anchor.midX,
+              midY - anchor.midY,
+              viewportRef.current,
+            );
+            syncAnimatedValuesImmediate(next);
+            return;
+          }
+
+          if (touches.length === 1) {
+            const t0 = touches[0]!;
+            if (gestureModeRef.current !== 'PAN') {
+              gestureModeRef.current = 'PAN';
+              gestureAnchorRef.current = {
+                touchX: t0.pageX,
+                touchY: t0.pageY,
+                midX: t0.pageX,
+                midY: t0.pageY,
+                dist: 1,
+                baseTransform: transformRef.current,
+              };
+              return;
+            }
+
+            const anchor = gestureAnchorRef.current;
+            const dx = t0.pageX - anchor.touchX;
+            const dy = t0.pageY - anchor.touchY;
+            if (Math.hypot(dx, dy) > TAP_MOVEMENT_THRESHOLD_PX) {
+              movedDuringTapRef.current = true;
+            }
+
+            const next = OverlayTransformPolicy.applyPanDelta(
+              anchor.baseTransform,
+              dx,
+              dy,
+              viewportRef.current,
+            );
+            syncAnimatedValuesImmediate(next);
+          }
+        },
+        onPanResponderRelease: () => {
+          gestureModeRef.current = 'NONE';
+          if (
+            !movedDuringTapRef.current &&
+            OverlayTransformPolicy.isTransformed(transformRef.current)
+          ) {
+            const now = Date.now();
+            if (now - lastTapEpochRef.current <= DOUBLE_TAP_WINDOW_MS) {
+              lastTapEpochRef.current = 0;
+              handleResetRef.current();
+              return;
+            }
+            lastTapEpochRef.current = now;
+          }
+        },
+        onPanResponderTerminate: () => {
+          gestureModeRef.current = 'NONE';
+        },
+      }),
+    [syncAnimatedValuesImmediate],
+  );
+
+  const handleViewportLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const { width, height } = event.nativeEvent.layout;
+      viewportRef.current = { width, height };
+      if (OverlayTransformPolicy.isTransformed(transformRef.current)) {
+        const clamped = OverlayTransformPolicy.clampTransform(transformRef.current, {
+          width,
+          height,
+        });
+        syncAnimatedValuesImmediate(clamped);
+      }
+    },
+    [syncAnimatedValuesImmediate],
+  );
 
   const showCoachHud = Boolean(coachError || coachingFeedback || liveCoachActive || isAnalyzing);
   const positionMeta = PoseNavigationPolicy.getCategoryPosition(guide);
 
   return (
-    <View pointerEvents="box-none" style={StyleSheet.absoluteFillObject}>
+    <View
+      pointerEvents="box-none"
+      style={StyleSheet.absoluteFillObject}
+      onLayout={handleViewportLayout}
+    >
       {showGrid ? (
         <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
           <View style={[styles.gridLineHorizontal, { top: '33.3%' }]} />
@@ -73,20 +370,41 @@ export function PoseOverlayCanvas({
       <View pointerEvents="none" style={[styles.cornerBracket, styles.bottomLeft]} />
       <View pointerEvents="none" style={[styles.cornerBracket, styles.bottomRight]} />
 
-      {guide && showOverlay ? (
-        <Image
-          source={POSE_OVERLAY_ASSETS[guide.overlayKey]}
-          style={[
-            styles.overlayImage,
-            {
-              opacity: overlayOpacity,
-              transform: [{ scaleX: overlayMirrored ? -1 : 1 }],
-            },
-          ]}
-          resizeMode="contain"
-          accessibilityElementsHidden
-        />
-      ) : null}
+      {/* Interactive gesture canvas sitting cleanly below floating pills */}
+      <View
+        pointerEvents={guide && showOverlay ? 'auto' : 'none'}
+        style={StyleSheet.absoluteFillObject}
+        {...panResponder.panHandlers}
+      >
+        {guide && showOverlay ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFillObject,
+              {
+                transform: [
+                  { translateX: animTranslateX },
+                  { translateY: animTranslateY },
+                  { scale: animScale },
+                ],
+              },
+            ]}
+          >
+            <Image
+              source={POSE_OVERLAY_ASSETS[guide.overlayKey]}
+              style={[
+                styles.overlayImage,
+                {
+                  opacity: overlayOpacity,
+                  transform: [{ scaleX: overlayMirrored ? -1 : 1 }],
+                },
+              ]}
+              resizeMode="contain"
+              accessibilityElementsHidden
+            />
+          </Animated.View>
+        ) : null}
+      </View>
 
       {showCoachHud ? (
         <View
@@ -159,13 +477,29 @@ export function PoseOverlayCanvas({
         </Pressable>
       ) : null}
 
+      {guide && showOverlay && isTransformed ? (
+        <Pressable
+          onPress={handleResetTransform}
+          accessibilityRole="button"
+          accessibilityLabel="Reiniciar posición y tamaño de la pose"
+          style={({ pressed }) => [styles.resetPill, pressed && styles.pressed]}
+        >
+          <ResetTransformIcon size={14} color={colors.accent} />
+          <Text style={styles.resetPillText}>Reset</Text>
+        </Pressable>
+      ) : null}
+
       {guide && onStepPose ? (
         <>
           <Pressable
             onPress={() => onStepPose('PREV')}
             accessibilityRole="button"
             accessibilityLabel="Pose anterior en la categoría actual"
-            style={({ pressed }) => [styles.stepArrowBtn, styles.stepArrowLeft, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.stepArrowBtn,
+              styles.stepArrowLeft,
+              pressed && styles.pressed,
+            ]}
           >
             <ChevronIcon direction="left" size={20} color={colors.textPrimary} />
           </Pressable>
@@ -174,7 +508,11 @@ export function PoseOverlayCanvas({
             onPress={() => onStepPose('NEXT')}
             accessibilityRole="button"
             accessibilityLabel="Siguiente pose en la categoría actual"
-            style={({ pressed }) => [styles.stepArrowBtn, styles.stepArrowRight, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.stepArrowBtn,
+              styles.stepArrowRight,
+              pressed && styles.pressed,
+            ]}
           >
             <ChevronIcon direction="right" size={20} color={colors.textPrimary} />
           </Pressable>
@@ -320,6 +658,26 @@ const styles = StyleSheet.create({
   hudErrorText: {
     ...typography.caption,
     color: colors.danger,
+  },
+  resetPill: {
+    position: 'absolute',
+    bottom: 72,
+    alignSelf: 'center',
+    minHeight: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.floatingPillBg,
+    borderWidth: 1,
+    borderColor: colors.floatingPillActiveBorder,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  resetPillText: {
+    ...typography.caption,
+    color: colors.accent,
+    fontWeight: '600',
   },
   stepArrowBtn: {
     position: 'absolute',

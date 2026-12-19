@@ -659,6 +659,7 @@ export function StudioScreen({
           coachError={coachError}
           liveCoachActive={liveCoachActive}
           onStepPose={activeGuide ? handleStepPose : undefined}
+          onHapticCue={onHapticCue}
           topRightReservation={Boolean(onToggleCameraFacing)}
         />
 
@@ -1132,7 +1133,7 @@ const styles = StyleSheet.create({
   },
   statusToast: {
     position: 'absolute',
-    bottom: 74,
+    top: 64,
     alignSelf: 'center',
     backgroundColor: colors.floatingPillStrongBg,
     borderRadius: radii.pill,

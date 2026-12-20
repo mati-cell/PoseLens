@@ -27,6 +27,7 @@ import {
   type CoachingFeedback,
   type CuratedShotResult,
   type CurationSessionRecord,
+  DEFAULT_CONTROLS_VISIBLE,
   DEFAULT_SOFT_LIGHT_CONFIG,
   DEFAULT_STUDIO_PREFERENCES,
   FavoritePosesPolicy,
@@ -39,6 +40,7 @@ import {
   type ShotCandidate,
   type SoftLightConfig,
   type SoftLightPreset,
+  StudioChromeVisibilityPolicy,
   type StudioPreferences,
 } from '@domain/index';
 import { BurstCurationSheet } from '@presentation/components/BurstCurationSheet';
@@ -65,6 +67,7 @@ import {
 const DEFAULT_COACH_POLL_INTERVAL_MS = 1200;
 const INTENSITY_STEP = 0.15;
 const BURST_COUNT_OPTIONS = [2, 4, 6, 8] as const;
+const CHROME_FADE_MS = 180;
 
 export interface StudioScreenProps {
   readonly coachUseCase: CoachPoseSessionUseCase;
@@ -169,7 +172,11 @@ export function StudioScreen({
   const [shutterFlashVisible, setShutterFlashVisible] = useState(false);
   const [statusToast, setStatusToast] = useState<string | null>(null);
   const [reduceMotionEnabled, setReduceMotionEnabled] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState<boolean>(DEFAULT_CONTROLS_VISIBLE);
   const shutterScale = useRef(new Animated.Value(1)).current;
+  const chromeOpacity = useRef(
+    new Animated.Value(DEFAULT_CONTROLS_VISIBLE ? 1 : 0),
+  ).current;
 
   const [feedback, setFeedback] = useState<CoachingFeedback | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -246,6 +253,40 @@ export function StudioScreen({
 
   useEffect(() => () => cancelCountdown(), [cancelCountdown]);
 
+  const effectiveControlsVisible = StudioChromeVisibilityPolicy.resolveEffectiveVisibility(
+    controlsVisible,
+    {
+      posePickerOpen: posePickerVisible,
+      countdownActive: countdownRemaining !== null,
+      isCapturing: isCapturingPhoto || isCurating,
+    },
+  );
+
+  useEffect(() => {
+    if (reduceMotionEnabled) {
+      chromeOpacity.setValue(effectiveControlsVisible ? 1 : 0);
+      return;
+    }
+    Animated.timing(chromeOpacity, {
+      toValue: effectiveControlsVisible ? 1 : 0,
+      duration: CHROME_FADE_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [chromeOpacity, effectiveControlsVisible, reduceMotionEnabled]);
+
+  const handleToggleCleanPreview = useCallback(() => {
+    setControlsVisible((prev) => StudioChromeVisibilityPolicy.toggleControlsVisibility(prev));
+    onHapticCue?.('light');
+  }, [onHapticCue]);
+
+  const handleOpenPosePicker = useCallback(() => {
+    setControlsVisible((prev) =>
+      StudioChromeVisibilityPolicy.ensureVisibleOnAction(prev, { posePickerOpen: true }),
+    );
+    setPosePickerVisible(true);
+  }, []);
+
   const runWithCountdown = useCallback(
     (action: () => Promise<void>) => {
       if (timerSeconds === 0) {
@@ -253,6 +294,9 @@ export function StudioScreen({
         return;
       }
 
+      setControlsVisible((prev) =>
+        StudioChromeVisibilityPolicy.ensureVisibleOnAction(prev, { countdownActive: true }),
+      );
       cancelCountdown();
       let remaining: number = timerSeconds;
       setCountdownRemaining(remaining);
@@ -343,6 +387,9 @@ export function StudioScreen({
   }, [coachPollIntervalMs, handleAnalyzeFrame, liveCoachActive]);
 
   const handleSinglePhoto = async (): Promise<void> => {
+    setControlsVisible((prev) =>
+      StudioChromeVisibilityPolicy.ensureVisibleOnAction(prev, { isCapturing: true }),
+    );
     if (!onCapturePhotoRequest) {
       showTransientStatus('Cámara lista (sin controlador de guardado).');
       return;
@@ -365,6 +412,9 @@ export function StudioScreen({
   };
 
   const handleCurateBurst = async (): Promise<void> => {
+    setControlsVisible((prev) =>
+      StudioChromeVisibilityPolicy.ensureVisibleOnAction(prev, { isCapturing: true }),
+    );
     if (!onCaptureBurstRequest) {
       setCurationError('Captura una ráfaga de 2 a 10 fotos para iniciar la curaduría.');
       setCurationModalVisible(true);
@@ -537,12 +587,16 @@ export function StudioScreen({
   return (
     <SafeAreaView style={styles.screen}>
       {/* Floating iOS-style utility bar */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.topBarScroll}
-        contentContainerStyle={styles.topBarContent}
+      <Animated.View
+        pointerEvents={effectiveControlsVisible ? 'auto' : 'none'}
+        style={[styles.topBarWrapper, { opacity: chromeOpacity }]}
       >
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.topBarScroll}
+          contentContainerStyle={styles.topBarContent}
+        >
         <Text style={styles.brandTitle}>PoseLens</Text>
 
         <Pressable
@@ -642,7 +696,8 @@ export function StudioScreen({
         >
           <Text style={styles.chipText}>Guía</Text>
         </Pressable>
-      </ScrollView>
+        </ScrollView>
+      </Animated.View>
 
       {/* Primary Viewfinder Canvas */}
       <View style={styles.viewfinder}>
@@ -654,6 +709,8 @@ export function StudioScreen({
           showOverlay={showPoseOverlay}
           overlayOpacity={overlayOpacity}
           overlayMirrored={overlayMirrored}
+          controlsVisible={effectiveControlsVisible}
+          onToggleCleanPreview={handleToggleCleanPreview}
           coachingFeedback={feedback}
           isAnalyzing={isAnalyzing}
           coachError={coachError}
@@ -663,50 +720,55 @@ export function StudioScreen({
           topRightReservation={Boolean(onToggleCameraFacing)}
         />
 
-        {onToggleCameraFacing ? (
-          <Pressable
-            onPress={() => {
-              onToggleCameraFacing();
-              onHapticCue?.('light');
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={
-              cameraFacing === 'front' ? 'Cambiar a cámara trasera' : 'Cambiar a cámara frontal'
-            }
-            style={({ pressed }) => [styles.flipCameraPill, pressed && styles.pressed]}
-          >
-            <CameraSwitchIcon size={18} color={colors.textPrimary} />
-          </Pressable>
-        ) : null}
+        <Animated.View
+          pointerEvents={effectiveControlsVisible ? 'box-none' : 'none'}
+          style={[StyleSheet.absoluteFillObject, { opacity: chromeOpacity }]}
+        >
+          {onToggleCameraFacing ? (
+            <Pressable
+              onPress={() => {
+                onToggleCameraFacing();
+                onHapticCue?.('light');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={
+                cameraFacing === 'front' ? 'Cambiar a cámara trasera' : 'Cambiar a cámara frontal'
+              }
+              style={({ pressed }) => [styles.flipCameraPill, pressed && styles.pressed]}
+            >
+              <CameraSwitchIcon size={18} color={colors.textPrimary} />
+            </Pressable>
+          ) : null}
+
+          {/* iOS-style Minimalist Zoom Selector Pill above shutter */}
+          <View style={styles.zoomPillContainer} pointerEvents="box-none">
+            <View style={styles.zoomPill}>
+              {CAMERA_ZOOM_PRESETS.map((preset) => {
+                const selected = zoomPreset.id === preset.id;
+                return (
+                  <Pressable
+                    key={preset.id}
+                    onPress={() => handleSelectZoom(preset)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={`Zoom ${preset.label}`}
+                    style={({ pressed }) => [
+                      styles.zoomOption,
+                      selected && styles.zoomOptionActive,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={[styles.zoomText, selected && styles.zoomTextActive]}>
+                      {preset.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </Animated.View>
 
         <SoftLightOverlay config={softLight} />
-
-        {/* iOS-style Minimalist Zoom Selector Pill above shutter */}
-        <View style={styles.zoomPillContainer} pointerEvents="box-none">
-          <View style={styles.zoomPill}>
-            {CAMERA_ZOOM_PRESETS.map((preset) => {
-              const selected = zoomPreset.id === preset.id;
-              return (
-                <Pressable
-                  key={preset.id}
-                  onPress={() => handleSelectZoom(preset)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={`Zoom ${preset.label}`}
-                  style={({ pressed }) => [
-                    styles.zoomOption,
-                    selected && styles.zoomOptionActive,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={[styles.zoomText, selected && styles.zoomTextActive]}>
-                    {preset.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
 
         {shutterFlashVisible ? <View pointerEvents="none" style={styles.shutterFlash} /> : null}
 
@@ -730,7 +792,11 @@ export function StudioScreen({
         ) : null}
       </View>
 
-      {/* Soft Light Controls Strip (visible only when active) */}
+      <Animated.View
+        pointerEvents={effectiveControlsVisible ? 'auto' : 'none'}
+        style={{ opacity: chromeOpacity }}
+      >
+        {/* Soft Light Controls Strip (visible only when active) */}
       {softLight.enabled ? (
         <View style={styles.softLightStrip}>
           {SOFT_LIGHT_PRESETS.map((preset) => {
@@ -868,7 +934,7 @@ export function StudioScreen({
         <View style={styles.shutterDeck}>
           <View style={styles.sideSlotLeft}>
             <Pressable
-              onPress={() => setPosePickerVisible(true)}
+              onPress={handleOpenPosePicker}
               accessibilityRole="button"
               style={({ pressed }) => [styles.posePickerPill, pressed && styles.pressed]}
             >
@@ -941,6 +1007,7 @@ export function StudioScreen({
           </View>
         </View>
       </View>
+      </Animated.View>
 
       {/* Modals */}
       <PosePickerModal
@@ -1021,6 +1088,9 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
     paddingTop: ANDROID_TOP_INSET,
+  },
+  topBarWrapper: {
+    flexGrow: 0,
   },
   topBarScroll: {
     flexGrow: 0,

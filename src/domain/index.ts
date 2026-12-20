@@ -64,6 +64,11 @@ export {
   OverlayDisplayPolicy,
 } from './validation/OverlayDisplayPolicy';
 export {
+  DEFAULT_CONTROLS_VISIBLE,
+  StudioChromeVisibilityPolicy,
+  type StudioChromeVisibilityTriggers,
+} from './validation/StudioChromeVisibilityPolicy';
+export {
   DEFAULT_OVERLAY_TRANSFORM,
   MAX_OVERLAY_SCALE,
   MAX_OVERLAY_TRANSLATE_FRACTION,

@@ -16,6 +16,10 @@ import {
   ExpoHapticsAdapter,
 } from '@infrastructure/haptics/ExpoHapticsAdapter';
 import {
+  createExpoAccelerometerDriver,
+  ExpoAccelerometerAdapter,
+} from '@infrastructure/sensors/ExpoAccelerometerAdapter';
+import {
   createExpoFileDeletionDriver,
   createExpoMediaLibraryDriver,
   ExpoFilePhotoLibraryAdapter,
@@ -46,6 +50,7 @@ export interface PoseLensContainer {
   readonly imageNormalizer: ExpoImageNormalizerAdapter;
   readonly brightnessAdapter: ExpoSoftLightBrightnessAdapter;
   readonly hapticsAdapter: ExpoHapticsAdapter;
+  readonly horizonSensorAdapter: ExpoAccelerometerAdapter;
 }
 
 export interface CreateContainerOptions {
@@ -58,6 +63,7 @@ export function createPoseLensContainer(options: CreateContainerOptions): PoseLe
   const voiceGuidance = new ExpoVoiceGuidanceAdapter(createExpoSpeechDriver());
   const brightnessAdapter = new ExpoSoftLightBrightnessAdapter(createExpoBrightnessDriver());
   const hapticsAdapter = new ExpoHapticsAdapter(createExpoHapticsDriver());
+  const horizonSensorAdapter = new ExpoAccelerometerAdapter(createExpoAccelerometerDriver());
   const photoLibrary = new ExpoFilePhotoLibraryAdapter(
     createExpoFileDeletionDriver(),
     createExpoMediaLibraryDriver(),
@@ -87,5 +93,6 @@ export function createPoseLensContainer(options: CreateContainerOptions): PoseLe
     imageNormalizer,
     brightnessAdapter,
     hapticsAdapter,
+    horizonSensorAdapter,
   };
 }

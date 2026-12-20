@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import {
   type CoachingFeedback,
+  DEFAULT_CONTROLS_VISIBLE,
   DEFAULT_OVERLAY_TRANSFORM,
   type OverlayTransform,
   OverlayTransformPolicy,
@@ -45,6 +46,7 @@ const CATEGORY_SHORT_LABELS: Record<PoseCategory, string> = {
 const DOUBLE_TAP_WINDOW_MS = 260;
 const TAP_MOVEMENT_THRESHOLD_PX = 6;
 const RESET_ANIMATION_MS = 160;
+const CHROME_FADE_MS = 180;
 
 type GestureMode = 'NONE' | 'PAN' | 'PINCH';
 
@@ -63,6 +65,8 @@ export interface PoseOverlayCanvasProps {
   readonly showOverlay?: boolean;
   readonly overlayOpacity?: number;
   readonly overlayMirrored?: boolean;
+  readonly controlsVisible?: boolean;
+  readonly onToggleCleanPreview?: (() => void) | undefined;
   readonly coachingFeedback?: CoachingFeedback | null;
   readonly isAnalyzing?: boolean;
   readonly coachError?: string | null;
@@ -78,6 +82,8 @@ export function PoseOverlayCanvas({
   showOverlay = true,
   overlayOpacity = 0.45,
   overlayMirrored = false,
+  controlsVisible = DEFAULT_CONTROLS_VISIBLE,
+  onToggleCleanPreview,
   coachingFeedback = null,
   isAnalyzing = false,
   coachError = null,
@@ -90,8 +96,11 @@ export function PoseOverlayCanvas({
   const [isTransformed, setIsTransformed] = useState(false);
   const [reduceMotionEnabled, setReduceMotionEnabled] = useState(false);
 
-  const canInteractRef = useRef(false);
-  canInteractRef.current = Boolean(guide && showOverlay);
+  const canTransformRef = useRef(false);
+  canTransformRef.current = Boolean(guide && showOverlay);
+
+  const onToggleCleanPreviewRef = useRef(onToggleCleanPreview);
+  onToggleCleanPreviewRef.current = onToggleCleanPreview;
 
   const hapticCueRef = useRef(onHapticCue);
   hapticCueRef.current = onHapticCue;
@@ -103,10 +112,21 @@ export function PoseOverlayCanvas({
   const animTranslateX = useRef(new Animated.Value(0)).current;
   const animTranslateY = useRef(new Animated.Value(0)).current;
   const animScale = useRef(new Animated.Value(1)).current;
+  const chromeOpacity = useRef(new Animated.Value(controlsVisible ? 1 : 0)).current;
+
+  const hintOpacity = useMemo(
+    () =>
+      chromeOpacity.interpolate({
+        inputRange: [0, 1],
+        outputRange: [1, 0],
+      }),
+    [chromeOpacity],
+  );
 
   const gestureModeRef = useRef<GestureMode>('NONE');
   const movedDuringTapRef = useRef(false);
   const lastTapEpochRef = useRef(0);
+  const pendingSingleTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gestureAnchorRef = useRef<GestureAnchor>({
     touchX: 0,
     touchY: 0,
@@ -117,6 +137,15 @@ export function PoseOverlayCanvas({
   });
 
   const prevGuideIdRef = useRef<string | undefined>(guide?.id);
+
+  const clearPendingSingleTap = useCallback(() => {
+    if (pendingSingleTapTimerRef.current !== null) {
+      clearTimeout(pendingSingleTapTimerRef.current);
+      pendingSingleTapTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearPendingSingleTap(), [clearPendingSingleTap]);
 
   useEffect(() => {
     let mounted = true;
@@ -133,6 +162,19 @@ export function PoseOverlayCanvas({
       sub.remove();
     };
   }, []);
+
+  useEffect(() => {
+    if (reduceMotionEnabled) {
+      chromeOpacity.setValue(controlsVisible ? 1 : 0);
+      return;
+    }
+    Animated.timing(chromeOpacity, {
+      toValue: controlsVisible ? 1 : 0,
+      duration: CHROME_FADE_MS,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [chromeOpacity, controlsVisible, reduceMotionEnabled]);
 
   const syncAnimatedValuesImmediate = useCallback(
     (next: OverlayTransform) => {
@@ -153,11 +195,15 @@ export function PoseOverlayCanvas({
   useEffect(() => {
     if (prevGuideIdRef.current !== guide?.id) {
       prevGuideIdRef.current = guide?.id;
+      clearPendingSingleTap();
+      lastTapEpochRef.current = 0;
       syncAnimatedValuesImmediate(resetOverlayTransform());
     }
-  }, [guide?.id, syncAnimatedValuesImmediate]);
+  }, [clearPendingSingleTap, guide?.id, syncAnimatedValuesImmediate]);
 
   const handleResetTransform = useCallback(() => {
+    clearPendingSingleTap();
+    lastTapEpochRef.current = 0;
     const clean = resetOverlayTransform();
     transformRef.current = clean;
     isTransformedRef.current = false;
@@ -191,7 +237,7 @@ export function PoseOverlayCanvas({
         useNativeDriver: true,
       }),
     ]).start();
-  }, [animScale, animTranslateX, animTranslateY, reduceMotionEnabled]);
+  }, [animScale, animTranslateX, animTranslateY, clearPendingSingleTap, reduceMotionEnabled]);
 
   const handleResetRef = useRef(handleResetTransform);
   handleResetRef.current = handleResetTransform;
@@ -199,8 +245,9 @@ export function PoseOverlayCanvas({
   const panResponder = useMemo(
     () =>
       PanResponder.create({
-        onStartShouldSetPanResponder: () => canInteractRef.current,
-        onMoveShouldSetPanResponder: () => canInteractRef.current,
+        onStartShouldSetPanResponder: () =>
+          Boolean(canTransformRef.current || onToggleCleanPreviewRef.current),
+        onMoveShouldSetPanResponder: () => canTransformRef.current,
         onPanResponderTerminationRequest: () => true,
         onPanResponderGrant: (evt) => {
           movedDuringTapRef.current = false;
@@ -211,6 +258,7 @@ export function PoseOverlayCanvas({
             const t1 = touches[1]!;
             gestureModeRef.current = 'PINCH';
             movedDuringTapRef.current = true;
+            clearPendingSingleTap();
             gestureAnchorRef.current = {
               touchX: 0,
               touchY: 0,
@@ -236,18 +284,18 @@ export function PoseOverlayCanvas({
           }
         },
         onPanResponderMove: (evt) => {
-          if (!canInteractRef.current) {
-            return;
-          }
-
           const touches = evt.nativeEvent.touches;
           if (touches.length >= 2) {
+            if (!canTransformRef.current) {
+              return;
+            }
             const t0 = touches[0]!;
             const t1 = touches[1]!;
             const dist = Math.max(Math.hypot(t1.pageX - t0.pageX, t1.pageY - t0.pageY), 10);
             const midX = (t0.pageX + t1.pageX) / 2;
             const midY = (t0.pageY + t1.pageY) / 2;
             movedDuringTapRef.current = true;
+            clearPendingSingleTap();
 
             if (gestureModeRef.current !== 'PINCH') {
               gestureModeRef.current = 'PINCH';
@@ -299,6 +347,11 @@ export function PoseOverlayCanvas({
             const dy = t0.pageY - anchor.touchY;
             if (Math.hypot(dx, dy) > TAP_MOVEMENT_THRESHOLD_PX) {
               movedDuringTapRef.current = true;
+              clearPendingSingleTap();
+            }
+
+            if (!canTransformRef.current) {
+              return;
             }
 
             const next = OverlayTransformPolicy.applyPanDelta(
@@ -312,24 +365,44 @@ export function PoseOverlayCanvas({
         },
         onPanResponderRelease: () => {
           gestureModeRef.current = 'NONE';
-          if (
-            !movedDuringTapRef.current &&
-            OverlayTransformPolicy.isTransformed(transformRef.current)
-          ) {
-            const now = Date.now();
-            if (now - lastTapEpochRef.current <= DOUBLE_TAP_WINDOW_MS) {
+          if (movedDuringTapRef.current) {
+            return;
+          }
+
+          const toggleCleanPreview = onToggleCleanPreviewRef.current;
+          const canDoubleTapReset =
+            canTransformRef.current && OverlayTransformPolicy.isTransformed(transformRef.current);
+
+          if (!canDoubleTapReset) {
+            lastTapEpochRef.current = 0;
+            clearPendingSingleTap();
+            toggleCleanPreview?.();
+            return;
+          }
+
+          const now = Date.now();
+          if (now - lastTapEpochRef.current <= DOUBLE_TAP_WINDOW_MS) {
+            lastTapEpochRef.current = 0;
+            clearPendingSingleTap();
+            handleResetRef.current();
+            return;
+          }
+
+          lastTapEpochRef.current = now;
+          if (toggleCleanPreview) {
+            clearPendingSingleTap();
+            pendingSingleTapTimerRef.current = setTimeout(() => {
+              pendingSingleTapTimerRef.current = null;
               lastTapEpochRef.current = 0;
-              handleResetRef.current();
-              return;
-            }
-            lastTapEpochRef.current = now;
+              onToggleCleanPreviewRef.current?.();
+            }, DOUBLE_TAP_WINDOW_MS);
           }
         },
         onPanResponderTerminate: () => {
           gestureModeRef.current = 'NONE';
         },
       }),
-    [syncAnimatedValuesImmediate],
+    [clearPendingSingleTap, syncAnimatedValuesImmediate],
   );
 
   const handleViewportLayout = useCallback(
@@ -365,14 +438,9 @@ export function PoseOverlayCanvas({
         </View>
       ) : null}
 
-      <View pointerEvents="none" style={[styles.cornerBracket, styles.topLeft]} />
-      <View pointerEvents="none" style={[styles.cornerBracket, styles.topRight]} />
-      <View pointerEvents="none" style={[styles.cornerBracket, styles.bottomLeft]} />
-      <View pointerEvents="none" style={[styles.cornerBracket, styles.bottomRight]} />
-
-      {/* Interactive gesture canvas sitting cleanly below floating pills */}
+      {/* Interactive gesture/tap canvas sitting cleanly below floating chrome */}
       <View
-        pointerEvents={guide && showOverlay ? 'auto' : 'none'}
+        pointerEvents={(guide && showOverlay) || onToggleCleanPreview ? 'auto' : 'none'}
         style={StyleSheet.absoluteFillObject}
         {...panResponder.panHandlers}
       >
@@ -406,117 +474,139 @@ export function PoseOverlayCanvas({
         ) : null}
       </View>
 
-      {showCoachHud ? (
-        <View
+      {/* Fading floating HUD chrome (hidden smoothly during Clean Preview mode) */}
+      <Animated.View
+        pointerEvents={controlsVisible ? 'box-none' : 'none'}
+        style={[StyleSheet.absoluteFillObject, { opacity: chromeOpacity }]}
+      >
+        <View pointerEvents="none" style={[styles.cornerBracket, styles.topLeft]} />
+        <View pointerEvents="none" style={[styles.cornerBracket, styles.topRight]} />
+        <View pointerEvents="none" style={[styles.cornerBracket, styles.bottomLeft]} />
+        <View pointerEvents="none" style={[styles.cornerBracket, styles.bottomRight]} />
+
+        {showCoachHud ? (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.topPill,
+              topRightReservation && styles.topPillWithRightGap,
+              styles.coachPill,
+              coachError
+                ? styles.hudPillError
+                : coachingFeedback?.urgency === 'CAPTURE_NOW'
+                  ? styles.hudPillSuccess
+                  : null,
+            ]}
+          >
+            <View style={styles.hudHeaderRow}>
+              <Text style={styles.hudAccentLabel}>Coach IA</Text>
+              {isAnalyzing ? <ActivityIndicator size="small" color={colors.accent} /> : null}
+            </View>
+            {coachError ? (
+              <Text style={styles.hudErrorText}>{coachError}</Text>
+            ) : coachingFeedback ? (
+              <Text style={styles.hudInstruction}>{coachingFeedback.instruction}</Text>
+            ) : (
+              <Text style={styles.hudSubtleText}>Analizando encuadre…</Text>
+            )}
+          </View>
+        ) : guide && showOverlay ? (
+          <Pressable
+            onPress={() => setCueExpanded((prev) => !prev)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: cueExpanded }}
+            accessibilityLabel={`Indicaciones de pose ${guide.title}. Toca para ${cueExpanded ? 'contraer' : 'ver detalles'}`}
+            style={({ pressed }) => [
+              styles.topPill,
+              topRightReservation && styles.topPillWithRightGap,
+              pressed && styles.pressed,
+            ]}
+          >
+            <View style={styles.hudHeaderRow}>
+              <View style={styles.cueSummaryLeft}>
+                <Text style={styles.hudAccentLabel}>
+                  {CATEGORY_SHORT_LABELS[guide.category]}
+                  {positionMeta ? ` ${positionMeta.position}/${positionMeta.total}` : ''}
+                </Text>
+                <Text style={styles.cueTitle} numberOfLines={1}>
+                  {guide.title}
+                </Text>
+                {overlayMirrored ? <Text style={styles.mirrorTag}>Espejada</Text> : null}
+              </View>
+              <ChevronIcon
+                direction={cueExpanded ? 'up' : 'down'}
+                size={16}
+                color={colors.textSecondary}
+              />
+            </View>
+
+            {cueExpanded ? (
+              <View style={styles.expandedCueBody}>
+                <Text style={styles.cueLine}>
+                  <Text style={styles.cueKey}>Pose: </Text>
+                  {guide.subjectCue}
+                </Text>
+                <Text style={styles.cueLine}>
+                  <Text style={styles.cueKey}>Cámara: </Text>
+                  {guide.photographerCue}
+                </Text>
+              </View>
+            ) : null}
+          </Pressable>
+        ) : null}
+
+        {guide && showOverlay && isTransformed ? (
+          <Pressable
+            onPress={handleResetTransform}
+            accessibilityRole="button"
+            accessibilityLabel="Reiniciar posición y tamaño de la pose"
+            style={({ pressed }) => [styles.resetPill, pressed && styles.pressed]}
+          >
+            <ResetTransformIcon size={14} color={colors.accent} />
+            <Text style={styles.resetPillText}>Reset</Text>
+          </Pressable>
+        ) : null}
+
+        {guide && onStepPose ? (
+          <>
+            <Pressable
+              onPress={() => onStepPose('PREV')}
+              accessibilityRole="button"
+              accessibilityLabel="Pose anterior en la categoría actual"
+              style={({ pressed }) => [
+                styles.stepArrowBtn,
+                styles.stepArrowLeft,
+                pressed && styles.pressed,
+              ]}
+            >
+              <ChevronIcon direction="left" size={20} color={colors.textPrimary} />
+            </Pressable>
+
+            <Pressable
+              onPress={() => onStepPose('NEXT')}
+              accessibilityRole="button"
+              accessibilityLabel="Siguiente pose en la categoría actual"
+              style={({ pressed }) => [
+                styles.stepArrowBtn,
+                styles.stepArrowRight,
+                pressed && styles.pressed,
+              ]}
+            >
+              <ChevronIcon direction="right" size={20} color={colors.textPrimary} />
+            </Pressable>
+          </>
+        ) : null}
+      </Animated.View>
+
+      {onToggleCleanPreview ? (
+        <Animated.View
           pointerEvents="none"
-          style={[
-            styles.topPill,
-            topRightReservation && styles.topPillWithRightGap,
-            styles.coachPill,
-            coachError
-              ? styles.hudPillError
-              : coachingFeedback?.urgency === 'CAPTURE_NOW'
-                ? styles.hudPillSuccess
-                : null,
-          ]}
+          style={[styles.cleanHintContainer, { opacity: hintOpacity }]}
         >
-          <View style={styles.hudHeaderRow}>
-            <Text style={styles.hudAccentLabel}>Coach IA</Text>
-            {isAnalyzing ? <ActivityIndicator size="small" color={colors.accent} /> : null}
+          <View style={styles.cleanHintPill}>
+            <Text style={styles.cleanHintText}>Toca para mostrar controles</Text>
           </View>
-          {coachError ? (
-            <Text style={styles.hudErrorText}>{coachError}</Text>
-          ) : coachingFeedback ? (
-            <Text style={styles.hudInstruction}>{coachingFeedback.instruction}</Text>
-          ) : (
-            <Text style={styles.hudSubtleText}>Analizando encuadre…</Text>
-          )}
-        </View>
-      ) : guide && showOverlay ? (
-        <Pressable
-          onPress={() => setCueExpanded((prev) => !prev)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: cueExpanded }}
-          accessibilityLabel={`Indicaciones de pose ${guide.title}. Toca para ${cueExpanded ? 'contraer' : 'ver detalles'}`}
-          style={({ pressed }) => [
-            styles.topPill,
-            topRightReservation && styles.topPillWithRightGap,
-            pressed && styles.pressed,
-          ]}
-        >
-          <View style={styles.hudHeaderRow}>
-            <View style={styles.cueSummaryLeft}>
-              <Text style={styles.hudAccentLabel}>
-                {CATEGORY_SHORT_LABELS[guide.category]}
-                {positionMeta ? ` ${positionMeta.position}/${positionMeta.total}` : ''}
-              </Text>
-              <Text style={styles.cueTitle} numberOfLines={1}>
-                {guide.title}
-              </Text>
-              {overlayMirrored ? <Text style={styles.mirrorTag}>Espejada</Text> : null}
-            </View>
-            <ChevronIcon
-              direction={cueExpanded ? 'up' : 'down'}
-              size={16}
-              color={colors.textSecondary}
-            />
-          </View>
-
-          {cueExpanded ? (
-            <View style={styles.expandedCueBody}>
-              <Text style={styles.cueLine}>
-                <Text style={styles.cueKey}>Pose: </Text>
-                {guide.subjectCue}
-              </Text>
-              <Text style={styles.cueLine}>
-                <Text style={styles.cueKey}>Cámara: </Text>
-                {guide.photographerCue}
-              </Text>
-            </View>
-          ) : null}
-        </Pressable>
-      ) : null}
-
-      {guide && showOverlay && isTransformed ? (
-        <Pressable
-          onPress={handleResetTransform}
-          accessibilityRole="button"
-          accessibilityLabel="Reiniciar posición y tamaño de la pose"
-          style={({ pressed }) => [styles.resetPill, pressed && styles.pressed]}
-        >
-          <ResetTransformIcon size={14} color={colors.accent} />
-          <Text style={styles.resetPillText}>Reset</Text>
-        </Pressable>
-      ) : null}
-
-      {guide && onStepPose ? (
-        <>
-          <Pressable
-            onPress={() => onStepPose('PREV')}
-            accessibilityRole="button"
-            accessibilityLabel="Pose anterior en la categoría actual"
-            style={({ pressed }) => [
-              styles.stepArrowBtn,
-              styles.stepArrowLeft,
-              pressed && styles.pressed,
-            ]}
-          >
-            <ChevronIcon direction="left" size={20} color={colors.textPrimary} />
-          </Pressable>
-
-          <Pressable
-            onPress={() => onStepPose('NEXT')}
-            accessibilityRole="button"
-            accessibilityLabel="Siguiente pose en la categoría actual"
-            style={({ pressed }) => [
-              styles.stepArrowBtn,
-              styles.stepArrowRight,
-              pressed && styles.pressed,
-            ]}
-          >
-            <ChevronIcon direction="right" size={20} color={colors.textPrimary} />
-          </Pressable>
-        </>
+        </Animated.View>
       ) : null}
     </View>
   );
@@ -696,6 +786,26 @@ const styles = StyleSheet.create({
   },
   stepArrowRight: {
     right: spacing.sm,
+  },
+  cleanHintContainer: {
+    position: 'absolute',
+    bottom: spacing.md,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  cleanHintPill: {
+    backgroundColor: colors.floatingPillBg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.floatingPillBorder,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+  },
+  cleanHintText: {
+    ...typography.caption,
+    fontSize: 11,
+    color: '#D5DBE6',
   },
   pressed: {
     opacity: 0.78,

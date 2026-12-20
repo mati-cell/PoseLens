@@ -28,6 +28,10 @@ export {
   type StudioPreferences,
 } from './models/StudioPreferences';
 export type { HapticsPort } from './ports/HapticsPort';
+export type {
+  HorizonSensorPort,
+  HorizonSensorSubscription,
+} from './ports/HorizonSensorPort';
 export type { PhotoCuratorPort } from './ports/PhotoCuratorPort';
 export type { PhotoLibraryPort } from './ports/PhotoLibraryPort';
 export type { AnalyzeFrameInput, PoseCoachPort } from './ports/PoseCoachPort';
@@ -63,6 +67,16 @@ export {
   OVERLAY_OPACITY_PRESETS,
   OverlayDisplayPolicy,
 } from './validation/OverlayDisplayPolicy';
+export {
+  type AccelerometerSample,
+  DEFAULT_HORIZON_SMOOTHING_ALPHA,
+  DEFAULT_HORIZON_STATE,
+  HORIZON_LEVEL_THRESHOLD_DEG,
+  type HorizonLevelState,
+  HorizonLevelPolicy,
+  MAX_HORIZON_TILT_DEG,
+  MIN_UPRIGHT_XY_RATIO,
+} from './validation/HorizonLevelPolicy';
 export {
   DEFAULT_CONTROLS_VISIBLE,
   StudioChromeVisibilityPolicy,

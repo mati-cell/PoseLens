@@ -43,6 +43,12 @@ export {
   type PreferencesStorageDriver,
 } from './storage/ExpoPreferencesAdapter';
 export {
+  type AccelerometerDriver,
+  createExpoAccelerometerDriver,
+  DEFAULT_ACCELEROMETER_INTERVAL_MS,
+  ExpoAccelerometerAdapter,
+} from './sensors/ExpoAccelerometerAdapter';
+export {
   createExpoSessionHistoryStorageDriver,
   ExpoSessionHistoryAdapter,
   type SessionHistoryStorageDriver,

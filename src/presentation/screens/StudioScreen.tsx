@@ -31,6 +31,7 @@ import {
   DEFAULT_SOFT_LIGHT_CONFIG,
   DEFAULT_STUDIO_PREFERENCES,
   FavoritePosesPolicy,
+  type HorizonSensorPort,
   OVERLAY_OPACITY_PRESETS,
   OverlayDisplayPolicy,
   type PoseGuide,
@@ -44,6 +45,7 @@ import {
   type StudioPreferences,
 } from '@domain/index';
 import { BurstCurationSheet } from '@presentation/components/BurstCurationSheet';
+import { HorizonLevelIndicator } from '@presentation/components/HorizonLevelIndicator';
 import { PoseOverlayCanvas } from '@presentation/components/PoseOverlayCanvas';
 import { PosePickerModal } from '@presentation/components/PosePickerModal';
 import { SessionHistoryModal } from '@presentation/components/SessionHistoryModal';
@@ -56,6 +58,7 @@ import {
   HeartIcon,
 } from '@presentation/components/StudioIcons';
 import { StudioOnboardingModal } from '@presentation/components/StudioOnboardingModal';
+import { useHorizonLevel } from '@presentation/hooks/useHorizonLevel';
 import {
   colors,
   MIN_TOUCH_TARGET_DP,
@@ -78,6 +81,7 @@ export interface StudioScreenProps {
   readonly onSoftLightChange?: (config: SoftLightConfig) => void;
   readonly onZoomChange?: (zoom: number) => void;
   readonly onHapticCue?: (kind: 'light' | 'success') => void;
+  readonly horizonSensor?: HorizonSensorPort | undefined;
   readonly initialPreferences?: StudioPreferences;
   readonly onPreferencesChange?: (preferences: StudioPreferences) => void;
   readonly sessionHistory?: readonly CurationSessionRecord[];
@@ -118,6 +122,7 @@ export function StudioScreen({
   onSoftLightChange,
   onZoomChange,
   onHapticCue,
+  horizonSensor,
   initialPreferences = DEFAULT_STUDIO_PREFERENCES,
   onPreferencesChange,
   sessionHistory = [],
@@ -173,6 +178,7 @@ export function StudioScreen({
   const [statusToast, setStatusToast] = useState<string | null>(null);
   const [reduceMotionEnabled, setReduceMotionEnabled] = useState(false);
   const [controlsVisible, setControlsVisible] = useState<boolean>(DEFAULT_CONTROLS_VISIBLE);
+  const horizonState = useHorizonLevel(horizonSensor, onHapticCue);
   const shutterScale = useRef(new Animated.Value(1)).current;
   const chromeOpacity = useRef(
     new Animated.Value(DEFAULT_CONTROLS_VISIBLE ? 1 : 0),
@@ -718,6 +724,11 @@ export function StudioScreen({
           onStepPose={activeGuide ? handleStepPose : undefined}
           onHapticCue={onHapticCue}
           topRightReservation={Boolean(onToggleCameraFacing)}
+        />
+
+        <HorizonLevelIndicator
+          state={horizonState}
+          visible={effectiveControlsVisible}
         />
 
         <Animated.View

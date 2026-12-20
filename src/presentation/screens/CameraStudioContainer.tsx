@@ -211,6 +211,7 @@ export function CameraStudioContainer({
       onSoftLightChange={handleSoftLightChange}
       onZoomChange={setZoom}
       onHapticCue={handleHapticCue}
+      horizonSensor={container.horizonSensorAdapter}
       initialPreferences={initialPreferences}
       onPreferencesChange={handlePreferencesChange}
       sessionHistory={sessionHistory}

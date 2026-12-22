@@ -73,6 +73,7 @@ describe('ExpoPreferencesAdapter', () => {
       subjectGender: 'MALE',
       overlayOpacity: 0.2,
       overlayMirrored: true,
+      flashMode: 'auto',
       selectedPoseId: 'selfie_high_three_quarter',
       favoritePoseIds: ['selfie_high_three_quarter'],
     });

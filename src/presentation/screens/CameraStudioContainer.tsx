@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { CameraView, useCameraPermissions, type CameraType } from 'expo-camera';
 import {
+  type CameraFlashMode,
+  CameraFlashPolicy,
   type CuratedShotResult,
   type CurationSessionRecord,
   LIVE_HUD_JPEG_QUALITY,
@@ -32,6 +34,7 @@ export function CameraStudioContainer({
   const [permission, requestPermission] = useCameraPermissions();
   const [facing, setFacing] = useState<CameraType>('front');
   const [zoom, setZoom] = useState(0);
+  const [flashMode, setFlashMode] = useState<CameraFlashMode>('off');
   const [initialPreferences, setInitialPreferences] = useState<StudioPreferences | null>(null);
   const [sessionHistory, setSessionHistory] = useState<readonly CurationSessionRecord[]>([]);
   const cameraRef = useRef<CameraView | null>(null);
@@ -44,6 +47,7 @@ export function CameraStudioContainer({
     ]).then(([prefs, history]) => {
       if (mounted) {
         setInitialPreferences(prefs);
+        setFlashMode(CameraFlashPolicy.sanitize(prefs.flashMode));
         setSessionHistory(history);
       }
     });
@@ -156,6 +160,8 @@ export function CameraStudioContainer({
     [container.hapticsAdapter],
   );
 
+  const effectiveFlash = CameraFlashPolicy.resolveEffectiveFlash(flashMode, facing);
+
   const renderViewfinder = useCallback(
     () => (
       <View style={StyleSheet.absoluteFillObject}>
@@ -163,11 +169,12 @@ export function CameraStudioContainer({
           ref={cameraRef}
           style={StyleSheet.absoluteFillObject}
           facing={facing}
+          flash={effectiveFlash}
           zoom={zoom}
         />
       </View>
     ),
-    [facing, zoom],
+    [effectiveFlash, facing, zoom],
   );
 
   const toggleFacing = useCallback(() => {
@@ -208,6 +215,7 @@ export function CameraStudioContainer({
       renderViewfinder={renderViewfinder}
       cameraFacing={facing}
       onToggleCameraFacing={toggleFacing}
+      onFlashModeChange={setFlashMode}
       onSoftLightChange={handleSoftLightChange}
       onZoomChange={setZoom}
       onHapticCue={handleHapticCue}

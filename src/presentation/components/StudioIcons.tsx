@@ -149,3 +149,39 @@ export function ResetTransformIcon({
     </Svg>
   );
 }
+
+export function FlashIcon({
+  mode = 'off',
+  size = 17,
+  color = '#F4F6FA',
+}: IconProps & { readonly mode?: 'off' | 'on' | 'auto' }): React.JSX.Element {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M13 3L5.5 13.5H12L11 21L18.5 10.5H12L13 3Z"
+        fill={mode === 'on' ? color : 'none'}
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {mode === 'off' ? (
+        <Path d="M4 4L20 20" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+      ) : null}
+    </Svg>
+  );
+}
+
+export function TrashIcon({ size = 16, color = '#F4F6FA' }: IconProps): React.JSX.Element {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M4 7H20M9.5 4H14.5M6.5 7L7.4 19.2C7.48 20.22 8.33 21 9.35 21H14.65C15.67 21 16.52 20.22 16.6 19.2L17.5 7"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}

@@ -1,6 +1,7 @@
 import type { StudioPreferences } from '@domain/models/StudioPreferences';
 import type { PreferencesPort } from '@domain/ports/PreferencesPort';
 import { MAX_BURST_SHOTS, MIN_BURST_SHOTS } from '@domain/validation/BurstValidator';
+import { CameraFlashPolicy } from '@domain/validation/CameraFlashPolicy';
 import { CaptureTimerPolicy } from '@domain/validation/CaptureTimerPolicy';
 import { FavoritePosesPolicy } from '@domain/validation/FavoritePosesPolicy';
 import { OverlayDisplayPolicy } from '@domain/validation/OverlayDisplayPolicy';
@@ -22,6 +23,7 @@ function sanitizePreferences(prefs: StudioPreferences): StudioPreferences {
     subjectGender: prefs.subjectGender === 'FEMALE' ? 'FEMALE' : 'MALE',
     overlayOpacity: OverlayDisplayPolicy.clampOpacity(prefs.overlayOpacity),
     overlayMirrored: Boolean(prefs.overlayMirrored),
+    flashMode: CameraFlashPolicy.sanitize(prefs.flashMode),
     selectedPoseId:
       typeof prefs.selectedPoseId === 'string' && prefs.selectedPoseId.trim().length > 0
         ? prefs.selectedPoseId.trim()

@@ -15,6 +15,7 @@ describe('ManageStudioPreferencesUseCase', () => {
         subjectGender: 'MALE',
         overlayOpacity: 2.5,
         overlayMirrored: true,
+        flashMode: 'invalid-mode',
         selectedPoseId: 'leaning_wall_shoulder',
         favoritePoseIds: ['leaning_wall_shoulder', 'invalid_id', 'leaning_wall_shoulder'],
       }),
@@ -32,6 +33,7 @@ describe('ManageStudioPreferencesUseCase', () => {
     expect(loaded.subjectGender).toBe('MALE');
     expect(loaded.overlayOpacity).toBe(0.9);
     expect(loaded.overlayMirrored).toBe(true);
+    expect(loaded.flashMode).toBe('off');
     expect(loaded.selectedPoseId).toBe('leaning_wall_shoulder');
     expect(loaded.favoritePoseIds).toEqual(['leaning_wall_shoulder']);
   });

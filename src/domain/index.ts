@@ -93,6 +93,17 @@ export {
   type ViewportDimensions,
 } from './validation/OverlayTransformPolicy';
 export {
+  CAMERA_FLASH_MODES,
+  type CameraFlashMode,
+  CameraFlashPolicy,
+  type CameraLensFacing,
+  DEFAULT_CAMERA_FLASH_MODE,
+} from './validation/CameraFlashPolicy';
+export {
+  type LastCapturedShot,
+  LastShotReviewPolicy,
+} from './validation/LastShotReviewPolicy';
+export {
   CAMERA_ZOOM_PRESETS,
   type CameraZoomPreset,
   CameraZoomPolicy,

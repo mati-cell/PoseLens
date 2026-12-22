@@ -1,5 +1,6 @@
 import type * as FileSystemModule from 'expo-file-system';
 import {
+  CameraFlashPolicy,
   DEFAULT_STUDIO_PREFERENCES,
   FavoritePosesPolicy,
   type PreferencesPort,
@@ -65,6 +66,7 @@ export class ExpoPreferencesAdapter implements PreferencesPort {
           typeof parsed['overlayMirrored'] === 'boolean'
             ? parsed['overlayMirrored']
             : DEFAULT_STUDIO_PREFERENCES.overlayMirrored,
+        flashMode: CameraFlashPolicy.sanitize(parsed['flashMode']),
         selectedPoseId:
           parsed['selectedPoseId'] === null || typeof parsed['selectedPoseId'] === 'string'
             ? parsed['selectedPoseId']

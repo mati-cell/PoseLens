@@ -3,6 +3,7 @@ import {
   AccessibilityInfo,
   Animated,
   Easing,
+  Image,
   Modal,
   Platform,
   Pressable,
@@ -21,6 +22,8 @@ import {
 } from '@application/index';
 import {
   CAMERA_ZOOM_PRESETS,
+  type CameraFlashMode,
+  CameraFlashPolicy,
   type CameraZoomPreset,
   type CaptureTimerSeconds,
   CaptureTimerPolicy,
@@ -32,6 +35,8 @@ import {
   DEFAULT_STUDIO_PREFERENCES,
   FavoritePosesPolicy,
   type HorizonSensorPort,
+  type LastCapturedShot,
+  LastShotReviewPolicy,
   OVERLAY_OPACITY_PRESETS,
   OverlayDisplayPolicy,
   type PoseGuide,
@@ -46,6 +51,7 @@ import {
 } from '@domain/index';
 import { BurstCurationSheet } from '@presentation/components/BurstCurationSheet';
 import { HorizonLevelIndicator } from '@presentation/components/HorizonLevelIndicator';
+import { LastShotReviewModal } from '@presentation/components/LastShotReviewModal';
 import { PoseOverlayCanvas } from '@presentation/components/PoseOverlayCanvas';
 import { PosePickerModal } from '@presentation/components/PosePickerModal';
 import { SessionHistoryModal } from '@presentation/components/SessionHistoryModal';
@@ -53,6 +59,7 @@ import { SoftLightOverlay } from '@presentation/components/SoftLightOverlay';
 import {
   CameraSwitchIcon,
   EyeIcon,
+  FlashIcon,
   FlipIcon,
   GridMarkIcon,
   HeartIcon,
@@ -78,6 +85,7 @@ export interface StudioScreenProps {
   readonly renderViewfinder?: () => React.ReactNode;
   readonly cameraFacing?: 'front' | 'back';
   readonly onToggleCameraFacing?: () => void;
+  readonly onFlashModeChange?: (mode: CameraFlashMode) => void;
   readonly onSoftLightChange?: (config: SoftLightConfig) => void;
   readonly onZoomChange?: (zoom: number) => void;
   readonly onHapticCue?: (kind: 'light' | 'success') => void;
@@ -119,6 +127,7 @@ export function StudioScreen({
   renderViewfinder,
   cameraFacing = 'front',
   onToggleCameraFacing,
+  onFlashModeChange,
   onSoftLightChange,
   onZoomChange,
   onHapticCue,
@@ -150,6 +159,9 @@ export function StudioScreen({
   const [overlayMirrored, setOverlayMirrored] = useState<boolean>(
     initialPreferences.overlayMirrored,
   );
+  const [flashMode, setFlashMode] = useState<CameraFlashMode>(() =>
+    CameraFlashPolicy.sanitize(initialPreferences.flashMode),
+  );
   const [zoomPreset, setZoomPreset] = useState<CameraZoomPreset>(CAMERA_ZOOM_PRESETS[0]!);
   const [softLight, setSoftLight] = useState<SoftLightConfig>(DEFAULT_SOFT_LIGHT_CONFIG);
   const [voiceEnabled, setVoiceEnabled] = useState(initialPreferences.voiceEnabled);
@@ -170,6 +182,10 @@ export function StudioScreen({
   const [historyVisible, setHistoryVisible] = useState(false);
   const [posePickerVisible, setPosePickerVisible] = useState(false);
   const [curationModalVisible, setCurationModalVisible] = useState(false);
+  const [lastShotReviewVisible, setLastShotReviewVisible] = useState(false);
+
+  const [lastCapturedShot, setLastCapturedShot] = useState<LastCapturedShot | null>(null);
+  const [isDiscardingLastShot, setIsDiscardingLastShot] = useState(false);
 
   const [countdownRemaining, setCountdownRemaining] = useState<number | null>(null);
   const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -232,6 +248,7 @@ export function StudioScreen({
       subjectGender: initialPreferences.subjectGender,
       overlayOpacity,
       overlayMirrored,
+      flashMode,
       selectedPoseId: activeGuide?.id ?? null,
       favoritePoseIds,
     });
@@ -239,6 +256,7 @@ export function StudioScreen({
     activeGuide?.id,
     burstCount,
     favoritePoseIds,
+    flashMode,
     hasCompletedOnboarding,
     initialPreferences.subjectGender,
     onPreferencesChange,
@@ -405,7 +423,11 @@ export function StudioScreen({
     try {
       triggerShutterFlash();
       onHapticCue?.('light');
-      await onCapturePhotoRequest();
+      const capturedUri = await onCapturePhotoRequest();
+      const recordedShot = LastShotReviewPolicy.createShot(capturedUri, Date.now(), activeGuide);
+      if (recordedShot) {
+        setLastCapturedShot(recordedShot);
+      }
       onHapticCue?.('success');
       showTransientStatus('Foto guardada en galería.');
     } catch (error) {
@@ -555,6 +577,37 @@ export function StudioScreen({
     },
     [onHapticCue],
   );
+
+  const handleDiscardLastCapturedShot = useCallback(
+    async (uri: string): Promise<void> => {
+      setIsDiscardingLastShot(true);
+      try {
+        if (onDiscardShotRequest) {
+          await onDiscardShotRequest(uri);
+        }
+        setLastCapturedShot((prev) => LastShotReviewPolicy.clearIfMatchesUri(prev, uri));
+        setLastShotReviewVisible(false);
+        onHapticCue?.('light');
+        showTransientStatus('Toma descartada.');
+      } catch (error) {
+        showTransientStatus(
+          error instanceof Error ? error.message : 'No se pudo descartar la toma.',
+        );
+      } finally {
+        setIsDiscardingLastShot(false);
+      }
+    },
+    [onDiscardShotRequest, onHapticCue, showTransientStatus],
+  );
+
+  const handleCycleFlashMode = useCallback(() => {
+    setFlashMode((prev) => {
+      const next = CameraFlashPolicy.nextMode(prev);
+      onFlashModeChange?.(next);
+      return next;
+    });
+    onHapticCue?.('light');
+  }, [onFlashModeChange, onHapticCue]);
 
   const handleSelectZoom = useCallback(
     (preset: CameraZoomPreset) => {
@@ -748,6 +801,46 @@ export function StudioScreen({
               style={({ pressed }) => [styles.flipCameraPill, pressed && styles.pressed]}
             >
               <CameraSwitchIcon size={18} color={colors.textPrimary} />
+            </Pressable>
+          ) : null}
+
+          {CameraFlashPolicy.isSupportedForFacing(cameraFacing) ? (
+            <Pressable
+              onPress={handleCycleFlashMode}
+              accessibilityRole="button"
+              accessibilityLabel={CameraFlashPolicy.getAccessibilityLabel(flashMode, cameraFacing)}
+              style={({ pressed }) => [
+                styles.flashPill,
+                !onToggleCameraFacing && styles.flashPillTopAligned,
+                flashMode !== 'off' && styles.flashPillActive,
+                pressed && styles.pressed,
+              ]}
+            >
+              <FlashIcon
+                mode={flashMode}
+                size={16}
+                color={flashMode === 'off' ? colors.textPrimary : colors.accent}
+              />
+              {flashMode === 'auto' ? <Text style={styles.flashAutoTag}>A</Text> : null}
+            </Pressable>
+          ) : null}
+
+          {LastShotReviewPolicy.shouldShowThumbnail(lastCapturedShot, effectiveControlsVisible) &&
+          lastCapturedShot ? (
+            <Pressable
+              onPress={() => {
+                setLastShotReviewVisible(true);
+                onHapticCue?.('light');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Ver última foto capturada"
+              style={({ pressed }) => [styles.lastShotThumbPill, pressed && styles.pressed]}
+            >
+              <Image
+                source={{ uri: lastCapturedShot.uri }}
+                style={styles.lastShotThumbImage}
+                resizeMode="cover"
+              />
             </Pressable>
           ) : null}
 
@@ -1087,6 +1180,14 @@ export function StudioScreen({
           }
         }}
       />
+
+      <LastShotReviewModal
+        visible={lastShotReviewVisible}
+        shot={lastCapturedShot}
+        isDeleting={isDiscardingLastShot}
+        onDiscardShot={handleDiscardLastCapturedShot}
+        onClose={() => setLastShotReviewVisible(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -1171,6 +1272,51 @@ const styles = StyleSheet.create({
     borderColor: colors.floatingPillBorder,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  flashPill: {
+    position: 'absolute',
+    top: spacing.sm + MIN_TOUCH_TARGET_DP + spacing.xs,
+    right: spacing.sm,
+    minWidth: MIN_TOUCH_TARGET_DP,
+    height: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.xs,
+    borderRadius: radii.pill,
+    backgroundColor: colors.floatingPillBg,
+    borderWidth: 1,
+    borderColor: colors.floatingPillBorder,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  flashPillTopAligned: {
+    top: spacing.sm,
+  },
+  flashPillActive: {
+    borderColor: colors.floatingPillActiveBorder,
+    backgroundColor: colors.floatingPillActiveBg,
+  },
+  flashAutoTag: {
+    ...typography.caption,
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.accent,
+  },
+  lastShotThumbPill: {
+    position: 'absolute',
+    bottom: spacing.sm,
+    left: spacing.sm,
+    width: MIN_TOUCH_TARGET_DP,
+    height: MIN_TOUCH_TARGET_DP,
+    borderRadius: radii.md,
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.36)',
+    backgroundColor: colors.floatingPillBg,
+    overflow: 'hidden',
+  },
+  lastShotThumbImage: {
+    width: '100%',
+    height: '100%',
   },
   zoomPillContainer: {
     position: 'absolute',

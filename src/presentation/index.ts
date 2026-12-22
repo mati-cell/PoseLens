@@ -1,5 +1,8 @@
 export { BurstCurationSheet, type BurstCurationSheetProps } from './components/BurstCurationSheet';
-export { CoachingBanner, type CoachingBannerProps } from './components/CoachingBanner';
+export {
+  LastShotReviewModal,
+  type LastShotReviewModalProps,
+} from './components/LastShotReviewModal';
 export { PoseOverlayCanvas, type PoseOverlayCanvasProps } from './components/PoseOverlayCanvas';
 export { PosePickerModal, type PosePickerModalProps } from './components/PosePickerModal';
 export { SessionHistoryModal, type SessionHistoryModalProps } from './components/SessionHistoryModal';

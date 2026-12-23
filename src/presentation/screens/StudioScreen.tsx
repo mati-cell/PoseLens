@@ -50,6 +50,7 @@ import {
   type StudioPreferences,
 } from '@domain/index';
 import { BurstCurationSheet } from '@presentation/components/BurstCurationSheet';
+import { CompositionGridOverlay } from '@presentation/components/CompositionGridOverlay';
 import { HorizonLevelIndicator } from '@presentation/components/HorizonLevelIndicator';
 import { LastShotReviewModal } from '@presentation/components/LastShotReviewModal';
 import { PoseOverlayCanvas } from '@presentation/components/PoseOverlayCanvas';
@@ -165,7 +166,9 @@ export function StudioScreen({
   const [zoomPreset, setZoomPreset] = useState<CameraZoomPreset>(CAMERA_ZOOM_PRESETS[0]!);
   const [softLight, setSoftLight] = useState<SoftLightConfig>(DEFAULT_SOFT_LIGHT_CONFIG);
   const [voiceEnabled, setVoiceEnabled] = useState(initialPreferences.voiceEnabled);
-  const [showGrid, setShowGrid] = useState(initialPreferences.showGrid);
+  const [showCompositionGrid, setShowCompositionGrid] = useState<boolean>(
+    initialPreferences.showCompositionGrid,
+  );
   const [showPoseOverlay, setShowPoseOverlay] = useState(true);
   const [timerSeconds, setTimerSeconds] = useState<CaptureTimerSeconds>(
     initialPreferences.timerSeconds,
@@ -241,7 +244,7 @@ export function StudioScreen({
   useEffect(() => {
     onPreferencesChange?.({
       voiceEnabled,
-      showGrid,
+      showCompositionGrid,
       timerSeconds,
       burstCount,
       hasCompletedOnboarding,
@@ -262,7 +265,7 @@ export function StudioScreen({
     onPreferencesChange,
     overlayMirrored,
     overlayOpacity,
-    showGrid,
+    showCompositionGrid,
     timerSeconds,
     voiceEnabled,
   ]);
@@ -677,22 +680,27 @@ export function StudioScreen({
         </Pressable>
 
         <Pressable
-          onPress={() => setShowGrid((prev) => !prev)}
+          onPress={() => {
+            setShowCompositionGrid((prev) => !prev);
+            onHapticCue?.('light');
+          }}
           accessibilityRole="switch"
-          accessibilityState={{ checked: showGrid }}
-          accessibilityLabel="Mostrar rejilla de tercios"
+          accessibilityState={{ checked: showCompositionGrid }}
+          accessibilityLabel="Alternar cuadrícula de tercios 3×3"
           style={({ pressed }) => [
             styles.floatingChip,
             styles.iconTextChip,
-            showGrid && styles.floatingChipActive,
+            showCompositionGrid && styles.floatingChipActive,
             pressed && styles.pressed,
           ]}
         >
           <GridMarkIcon
             size={14}
-            color={showGrid ? colors.accent : colors.textPrimary}
+            color={showCompositionGrid ? colors.accent : colors.textPrimary}
           />
-          <Text style={[styles.chipText, showGrid && styles.chipTextActive]}>Rejilla</Text>
+          <Text style={[styles.chipText, showCompositionGrid && styles.chipTextActive]}>
+            Rejilla
+          </Text>
         </Pressable>
 
         <Pressable
@@ -762,9 +770,10 @@ export function StudioScreen({
       <View style={styles.viewfinder}>
         {renderViewfinder ? renderViewfinder() : null}
 
+        <CompositionGridOverlay visible={showCompositionGrid && effectiveControlsVisible} />
+
         <PoseOverlayCanvas
           guide={activeGuide}
-          showGrid={showGrid}
           showOverlay={showPoseOverlay}
           overlayOpacity={overlayOpacity}
           overlayMirrored={overlayMirrored}

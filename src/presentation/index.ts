@@ -1,5 +1,9 @@
 export { BurstCurationSheet, type BurstCurationSheetProps } from './components/BurstCurationSheet';
 export {
+  CompositionGridOverlay,
+  type CompositionGridOverlayProps,
+} from './components/CompositionGridOverlay';
+export {
   LastShotReviewModal,
   type LastShotReviewModalProps,
 } from './components/LastShotReviewModal';

@@ -62,7 +62,6 @@ interface GestureAnchor {
 
 export interface PoseOverlayCanvasProps {
   readonly guide: PoseGuide | null;
-  readonly showGrid?: boolean;
   readonly showOverlay?: boolean;
   readonly overlayOpacity?: number;
   readonly overlayMirrored?: boolean;
@@ -79,7 +78,6 @@ export interface PoseOverlayCanvasProps {
 
 export function PoseOverlayCanvas({
   guide,
-  showGrid = true,
   showOverlay = true,
   overlayOpacity = 0.45,
   overlayMirrored = false,
@@ -430,15 +428,6 @@ export function PoseOverlayCanvas({
       style={StyleSheet.absoluteFillObject}
       onLayout={handleViewportLayout}
     >
-      {showGrid ? (
-        <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
-          <View style={[styles.gridLineHorizontal, { top: '33.3%' }]} />
-          <View style={[styles.gridLineHorizontal, { top: '66.6%' }]} />
-          <View style={[styles.gridLineVertical, { left: '33.3%' }]} />
-          <View style={[styles.gridLineVertical, { left: '66.6%' }]} />
-        </View>
-      ) : null}
-
       {/* Interactive gesture/tap canvas sitting cleanly below floating chrome */}
       <View
         pointerEvents={(guide && showOverlay) || onToggleCleanPreview ? 'auto' : 'none'}
@@ -617,20 +606,6 @@ const BRACKET_SIZE = 16;
 const BRACKET_INSET = 12;
 
 const styles = StyleSheet.create({
-  gridLineHorizontal: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-  },
-  gridLineVertical: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    width: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-  },
   cornerBracket: {
     position: 'absolute',
     width: BRACKET_SIZE,

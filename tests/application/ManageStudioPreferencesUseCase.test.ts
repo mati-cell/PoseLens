@@ -8,7 +8,7 @@ describe('ManageStudioPreferencesUseCase', () => {
     const port: PreferencesPort = {
       load: vi.fn().mockResolvedValue({
         voiceEnabled: false,
-        showGrid: true,
+        showCompositionGrid: true,
         timerSeconds: 99,
         burstCount: 15,
         hasCompletedOnboarding: true,
@@ -26,7 +26,7 @@ describe('ManageStudioPreferencesUseCase', () => {
     const loaded = await useCase.loadPreferences();
 
     expect(loaded.voiceEnabled).toBe(false);
-    expect(loaded.showGrid).toBe(true);
+    expect(loaded.showCompositionGrid).toBe(true);
     expect(loaded.timerSeconds).toBe(0);
     expect(loaded.burstCount).toBe(10);
     expect(loaded.hasCompletedOnboarding).toBe(true);
@@ -47,6 +47,7 @@ describe('ManageStudioPreferencesUseCase', () => {
     const useCase = new ManageStudioPreferencesUseCase(port);
     const saved = await useCase.savePreferences({
       ...DEFAULT_STUDIO_PREFERENCES,
+      showCompositionGrid: true,
       timerSeconds: 5,
       burstCount: 1,
       overlayOpacity: 0.01,
@@ -54,6 +55,7 @@ describe('ManageStudioPreferencesUseCase', () => {
       favoritePoseIds: ['standing_arms_relaxed', 'selfie_hand_chin'],
     });
 
+    expect(saved.showCompositionGrid).toBe(true);
     expect(saved.timerSeconds).toBe(5);
     expect(saved.burstCount).toBe(2);
     expect(saved.overlayOpacity).toBe(0.1);

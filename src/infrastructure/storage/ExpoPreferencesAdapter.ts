@@ -38,10 +38,10 @@ export class ExpoPreferencesAdapter implements PreferencesPort {
           typeof parsed['voiceEnabled'] === 'boolean'
             ? parsed['voiceEnabled']
             : DEFAULT_STUDIO_PREFERENCES.voiceEnabled,
-        showGrid:
-          typeof parsed['showGrid'] === 'boolean'
-            ? parsed['showGrid']
-            : DEFAULT_STUDIO_PREFERENCES.showGrid,
+        showCompositionGrid:
+          typeof parsed['showCompositionGrid'] === 'boolean'
+            ? parsed['showCompositionGrid']
+            : DEFAULT_STUDIO_PREFERENCES.showCompositionGrid,
         timerSeconds:
           typeof parsed['timerSeconds'] === 'number'
             ? (parsed['timerSeconds'] as StudioPreferences['timerSeconds'])

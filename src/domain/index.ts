@@ -104,6 +104,16 @@ export {
   LastShotReviewPolicy,
 } from './validation/LastShotReviewPolicy';
 export {
+  DEFAULT_PREVIEW_ZOOM_TRANSFORM,
+  DOUBLE_TAP_RESET_THRESHOLD_SCALE,
+  DOUBLE_TAP_ZOOM_SCALE,
+  LastShotZoomPolicy,
+  MAX_PREVIEW_ZOOM_SCALE,
+  MIN_PREVIEW_ZOOM_SCALE,
+  type PreviewZoomTransform,
+  resetPreviewZoom,
+} from './validation/LastShotZoomPolicy';
+export {
   CAMERA_ZOOM_PRESETS,
   type CameraZoomPreset,
   CameraZoomPolicy,

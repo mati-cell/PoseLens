@@ -7,6 +7,10 @@ export {
   LastShotReviewModal,
   type LastShotReviewModalProps,
 } from './components/LastShotReviewModal';
+export {
+  OpacityDialControl,
+  type OpacityDialControlProps,
+} from './components/OpacityDialControl';
 export { PoseOverlayCanvas, type PoseOverlayCanvasProps } from './components/PoseOverlayCanvas';
 export { PosePickerModal, type PosePickerModalProps } from './components/PosePickerModal';
 export { SessionHistoryModal, type SessionHistoryModalProps } from './components/SessionHistoryModal';

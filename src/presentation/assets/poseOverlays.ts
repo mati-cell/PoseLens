@@ -9,6 +9,10 @@ import mirrorClassicChest from '../../../assets/poses/mirror_classic_chest.png';
 import mirrorFaceHidden from '../../../assets/poses/mirror_face_hidden.png';
 import mirrorHipCasual from '../../../assets/poses/mirror_hip_casual.png';
 import mirrorSeatedLow from '../../../assets/poses/mirror_seated_low.png';
+import portraitArmsFoldedClose from '../../../assets/poses/portrait_arms_folded_close.png';
+import portraitCollarAdjust from '../../../assets/poses/portrait_collar_adjust.png';
+import portraitOverShoulderClose from '../../../assets/poses/portrait_over_shoulder_close.png';
+import portraitProfileTurn from '../../../assets/poses/portrait_profile_turn.png';
 import seatedBenchWide from '../../../assets/poses/seated_bench_wide.png';
 import seatedCafeTable from '../../../assets/poses/seated_cafe_table.png';
 import seatedChairRelaxed from '../../../assets/poses/seated_chair_relaxed.png';
@@ -58,4 +62,8 @@ export const POSE_OVERLAY_ASSETS: Record<PoseOverlayKey, ImageSourcePropType> = 
   selfie_eye_level_calm: selfieEyeLevelCalm,
   selfie_hand_chin: selfieHandChin,
   selfie_outdoor_horizon: selfieOutdoorHorizon,
+  portrait_collar_adjust: portraitCollarAdjust,
+  portrait_profile_turn: portraitProfileTurn,
+  portrait_arms_folded_close: portraitArmsFoldedClose,
+  portrait_over_shoulder_close: portraitOverShoulderClose,
 };

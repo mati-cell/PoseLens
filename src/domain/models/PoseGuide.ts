@@ -4,7 +4,8 @@ export type PoseCategory =
   | 'SEATED'
   | 'WALKING'
   | 'MIRROR'
-  | 'SELFIE';
+  | 'SELFIE'
+  | 'PORTRAIT';
 
 export type PoseSubjectGender = 'MALE' | 'FEMALE';
 
@@ -37,6 +38,10 @@ export const POSE_GUIDE_IDS = [
   'selfie_eye_level_calm',
   'selfie_hand_chin',
   'selfie_outdoor_horizon',
+  'portrait_collar_adjust',
+  'portrait_profile_turn',
+  'portrait_arms_folded_close',
+  'portrait_over_shoulder_close',
 ] as const;
 
 export type PoseGuideId = (typeof POSE_GUIDE_IDS)[number];

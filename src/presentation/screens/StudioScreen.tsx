@@ -1185,6 +1185,7 @@ export function StudioScreen({
         visible={lastShotReviewVisible}
         shot={lastCapturedShot}
         isDeleting={isDiscardingLastShot}
+        onHapticCue={onHapticCue}
         onDiscardShot={handleDiscardLastCapturedShot}
         onClose={() => setLastShotReviewVisible(false)}
       />

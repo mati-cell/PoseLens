@@ -37,7 +37,6 @@ import {
   type HorizonSensorPort,
   type LastCapturedShot,
   LastShotReviewPolicy,
-  OVERLAY_OPACITY_PRESETS,
   OverlayDisplayPolicy,
   type PoseGuide,
   type PoseGuideId,
@@ -53,6 +52,7 @@ import { BurstCurationSheet } from '@presentation/components/BurstCurationSheet'
 import { CompositionGridOverlay } from '@presentation/components/CompositionGridOverlay';
 import { HorizonLevelIndicator } from '@presentation/components/HorizonLevelIndicator';
 import { LastShotReviewModal } from '@presentation/components/LastShotReviewModal';
+import { OpacityDialControl } from '@presentation/components/OpacityDialControl';
 import { PoseOverlayCanvas } from '@presentation/components/PoseOverlayCanvas';
 import { PosePickerModal } from '@presentation/components/PosePickerModal';
 import { SessionHistoryModal } from '@presentation/components/SessionHistoryModal';
@@ -959,36 +959,16 @@ export function StudioScreen({
         </View>
       ) : null}
 
-      {/* Compact Translucent Overlay Pill Bar: 20% | 45% | 70%, Mirror, Visibility */}
+      {/* Compact Translucent Overlay Pill Bar: Continuous Opacity Dial, Mirror, Visibility */}
       <View style={styles.overlayControlsRow}>
-        <View style={styles.opacitySegmentPill}>
-          {OVERLAY_OPACITY_PRESETS.map((preset) => {
-            const selected = Math.abs(overlayOpacity - preset) < 0.05;
-            const percentLabel = `${Math.round(preset * 100)}%`;
-            return (
-              <Pressable
-                key={preset}
-                onPress={() => {
-                  setOverlayOpacity(preset);
-                  setShowPoseOverlay(true);
-                  onHapticCue?.('light');
-                }}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                accessibilityLabel={`Opacidad ${percentLabel}`}
-                style={({ pressed }) => [
-                  styles.opacityBtn,
-                  selected && styles.opacityBtnActive,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={[styles.opacityText, selected && styles.opacityTextActive]}>
-                  {percentLabel}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <OpacityDialControl
+          value={overlayOpacity}
+          onChange={(nextOpacity) => {
+            setOverlayOpacity(nextOpacity);
+            setShowPoseOverlay(true);
+          }}
+          onHapticCue={onHapticCue}
+        />
 
         <View style={styles.overlayTogglesGroup}>
           <Pressable
@@ -1439,35 +1419,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingTop: spacing.sm,
     gap: spacing.xs,
-  },
-  opacitySegmentPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.floatingPillBg,
-    borderWidth: 1,
-    borderColor: colors.floatingPillBorder,
-    borderRadius: radii.pill,
-    padding: 2,
-    gap: 2,
-  },
-  opacityBtn: {
-    minWidth: MIN_TOUCH_TARGET_DP,
-    minHeight: MIN_TOUCH_TARGET_DP,
-    paddingHorizontal: spacing.xs,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  opacityBtnActive: {
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-  },
-  opacityText: {
-    ...typography.monoMetric,
-    fontSize: 11,
-    color: colors.textSecondary,
-  },
-  opacityTextActive: {
-    color: colors.accent,
   },
   overlayTogglesGroup: {
     flexDirection: 'row',

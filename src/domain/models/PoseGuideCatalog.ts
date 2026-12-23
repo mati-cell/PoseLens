@@ -264,6 +264,44 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     subjectCue: 'Brazo extendido en diagonal mostrando el lugar detrás, cuerpo un poco girado respecto al lente.',
     photographerCue: 'Usar angular normal (1×) sin acercar demasiado la cara.',
   },
+
+  // G. PORTRAIT (4)
+  {
+    id: 'portrait_collar_adjust',
+    title: 'Ajustando cuello o solapa',
+    category: 'PORTRAIT',
+    subjectGender: 'MALE',
+    overlayKey: 'portrait_collar_adjust',
+    subjectCue: 'Busto en 3/4 con una mano acomodando la solapa; hombros relajados y mirada calma al lente.',
+    photographerCue: 'Plano medio corto desde el pecho, altura de los ojos y luz suave lateral.',
+  },
+  {
+    id: 'portrait_profile_turn',
+    title: 'Perfil 3/4 y mentón alto',
+    category: 'PORTRAIT',
+    subjectGender: 'MALE',
+    overlayKey: 'portrait_profile_turn',
+    subjectCue: 'Torso en diagonal y cabeza girada en perfil 3/4 con mentón levemente elevado.',
+    photographerCue: 'Buscar luz lateral para perfilar la mandíbula y dejar aire hacia la mirada.',
+  },
+  {
+    id: 'portrait_arms_folded_close',
+    title: 'Brazos cruzados primer plano',
+    category: 'PORTRAIT',
+    subjectGender: 'MALE',
+    overlayKey: 'portrait_arms_folded_close',
+    subjectCue: 'Hombros bajos, antebrazos cruzados en el borde inferior y leve inclinación hacia adelante.',
+    photographerCue: 'Usar zoom 1.5× o 2× a distancia corta para comprimir fondo y suavizar facciones.',
+  },
+  {
+    id: 'portrait_over_shoulder_close',
+    title: 'Mirada cercana sobre el hombro',
+    category: 'PORTRAIT',
+    subjectGender: 'MALE',
+    overlayKey: 'portrait_over_shoulder_close',
+    subjectCue: 'Espalda y torso girados tres cuartos, volviendo el rostro con calma por encima del hombro.',
+    photographerCue: 'Altura de los ojos con fondo despejado en la dirección de la mirada.',
+  },
 ]);
 
 export const PoseGuideCatalog = {

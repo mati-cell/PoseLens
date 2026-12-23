@@ -9,15 +9,16 @@ const EXPECTED_CATEGORY_COUNTS: Record<PoseCategory, number> = {
   WALKING: 4,
   MIRROR: 4,
   SELFIE: 4,
+  PORTRAIT: 4,
 };
 
 describe('PoseGuideCatalog', () => {
-  it('contains exactly 28 unique male pose guides with subjectCue and photographerCue', () => {
+  it('contains 32 unique male pose guides across 7 categories with subjectCue and photographerCue', () => {
     const all = PoseGuideCatalog.getAll();
     const ids = new Set(all.map((guide) => guide.id));
 
-    expect(all).toHaveLength(28);
-    expect(ids.size).toBe(28);
+    expect(all).toHaveLength(32);
+    expect(ids.size).toBe(32);
 
     for (const guide of all) {
       expect(guide.title.trim().length).toBeGreaterThan(0);
@@ -27,7 +28,7 @@ describe('PoseGuideCatalog', () => {
     }
   });
 
-  it('matches exact counts across all 6 categories', () => {
+  it('matches exact counts across all 7 categories', () => {
     for (const [category, expectedCount] of Object.entries(EXPECTED_CATEGORY_COUNTS)) {
       const guides = PoseGuideCatalog.getByCategory(category as PoseCategory);
       expect(guides, `Category ${category} count`).toHaveLength(expectedCount);
@@ -40,6 +41,7 @@ describe('PoseGuideCatalog', () => {
     expect(defaultGuide.id).toBe('standing_pockets_stride');
     expect(PoseGuideCatalog.findById('selfie_hand_chin')?.category).toBe('SELFIE');
     expect(PoseGuideCatalog.findById('mirror_classic_chest')?.category).toBe('MIRROR');
+    expect(PoseGuideCatalog.findById('portrait_collar_adjust')?.category).toBe('PORTRAIT');
     expect(PoseGuideCatalog.findById('unknown_pose')).toBeUndefined();
   });
 });

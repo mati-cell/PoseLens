@@ -41,6 +41,7 @@ const CATEGORY_SHORT_LABELS: Record<PoseCategory, string> = {
   WALKING: 'Caminando',
   MIRROR: 'Espejo',
   SELFIE: 'Selfie',
+  PORTRAIT: 'Retrato',
 };
 
 const DOUBLE_TAP_WINDOW_MS = 260;

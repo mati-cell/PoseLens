@@ -40,6 +40,7 @@ export interface PosePickerModalProps {
 const FILTER_TABS: readonly { readonly id: PickerFilterTab; readonly label: string }[] = [
   { id: 'ALL', label: 'Todas' },
   { id: 'FAVORITES', label: 'Favoritas' },
+  { id: 'PORTRAIT', label: 'Retrato' },
   { id: 'STANDING', label: 'De pie' },
   { id: 'LEANING', label: 'Apoyado' },
   { id: 'SEATED', label: 'Sentado' },
@@ -167,7 +168,7 @@ export function PosePickerModal({
               <TextInput
                 value={searchQuery}
                 onChangeText={setSearchQuery}
-                placeholder="Buscar pose (ej. bolsillo, espejo, selfie…)"
+                placeholder="Buscar pose (ej. retrato, bolsillo, espejo, selfie…)"
                 placeholderTextColor={colors.textSecondary}
                 style={styles.searchInput}
                 accessibilityLabel="Buscar pose"

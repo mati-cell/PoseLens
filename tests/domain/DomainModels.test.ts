@@ -3,6 +3,7 @@ import type { CoachingFeedback } from '@domain/models/CoachingFeedback';
 import { CURATED_SHOT_CATEGORIES, type CuratedShotCategory } from '@domain/models/CuratedShotCategory';
 import type { PoseGuide } from '@domain/models/PoseGuide';
 import type { CuratedShotResult } from '@domain/models/ShotCandidate';
+import { DEFAULT_STUDIO_PREFERENCES } from '@domain/models/StudioPreferences';
 
 describe('Domain Models', () => {
   it('defines the three canonical curated shot categories', () => {
@@ -43,5 +44,9 @@ describe('Domain Models', () => {
 
     expect(feedback.urgency).toBe('ADJUST');
     expect(curated.category).toBe('POST');
+  });
+
+  it('defaults showCompositionGrid to false in DEFAULT_STUDIO_PREFERENCES', () => {
+    expect(DEFAULT_STUDIO_PREFERENCES.showCompositionGrid).toBe(false);
   });
 });

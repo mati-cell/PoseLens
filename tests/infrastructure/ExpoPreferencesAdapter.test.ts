@@ -23,6 +23,7 @@ describe('ExpoPreferencesAdapter', () => {
       readJson: vi.fn().mockResolvedValue(
         JSON.stringify({
           voiceEnabled: false,
+          showCompositionGrid: 'invalid',
           timerSeconds: 5,
           overlayOpacity: 0.7,
           overlayMirrored: true,
@@ -38,6 +39,7 @@ describe('ExpoPreferencesAdapter', () => {
     expect(prefs).toEqual({
       ...DEFAULT_STUDIO_PREFERENCES,
       voiceEnabled: false,
+      showCompositionGrid: false,
       timerSeconds: 5,
       overlayOpacity: 0.7,
       overlayMirrored: true,
@@ -66,7 +68,7 @@ describe('ExpoPreferencesAdapter', () => {
     const adapter = new ExpoPreferencesAdapter(driver);
     await adapter.save({
       voiceEnabled: false,
-      showGrid: false,
+      showCompositionGrid: true,
       timerSeconds: 10,
       burstCount: 6,
       hasCompletedOnboarding: true,
@@ -79,5 +81,6 @@ describe('ExpoPreferencesAdapter', () => {
     });
 
     expect(driver.writeJson).toHaveBeenCalledTimes(1);
+    expect(driver.writeJson).toHaveBeenCalledWith(expect.stringContaining('"showCompositionGrid":true'));
   });
 });

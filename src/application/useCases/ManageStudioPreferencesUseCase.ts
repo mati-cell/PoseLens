@@ -16,7 +16,7 @@ function clampBurstCount(count: number): number {
 function sanitizePreferences(prefs: StudioPreferences): StudioPreferences {
   return Object.freeze({
     voiceEnabled: Boolean(prefs.voiceEnabled),
-    showGrid: Boolean(prefs.showGrid),
+    showCompositionGrid: Boolean(prefs.showCompositionGrid),
     timerSeconds: CaptureTimerPolicy.normalize(prefs.timerSeconds),
     burstCount: clampBurstCount(prefs.burstCount),
     hasCompletedOnboarding: Boolean(prefs.hasCompletedOnboarding),

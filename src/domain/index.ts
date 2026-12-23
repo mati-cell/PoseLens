@@ -68,6 +68,12 @@ export {
   OverlayDisplayPolicy,
 } from './validation/OverlayDisplayPolicy';
 export {
+  DIAL_MAX_OPACITY,
+  DIAL_MIN_OPACITY,
+  DIAL_OPACITY_STEP,
+  OverlayOpacityDialPolicy,
+} from './validation/OverlayOpacityDialPolicy';
+export {
   type AccelerometerSample,
   DEFAULT_HORIZON_SMOOTHING_ALPHA,
   DEFAULT_HORIZON_STATE,

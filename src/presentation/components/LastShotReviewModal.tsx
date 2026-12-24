@@ -17,13 +17,16 @@ import {
 } from 'react-native';
 import {
   DEFAULT_PREVIEW_ZOOM_TRANSFORM,
+  DEFAULT_SHOW_POSE_COMPARISON,
   type LastCapturedShot,
+  LastShotReviewPolicy,
   LastShotZoomPolicy,
   type PreviewZoomTransform,
   resetPreviewZoom,
   type ViewportDimensions,
 } from '@domain/index';
-import { ResetTransformIcon, TrashIcon } from '@presentation/components/StudioIcons';
+import { POSE_OVERLAY_ASSETS } from '@presentation/assets/poseOverlays';
+import { EyeIcon, ResetTransformIcon, TrashIcon } from '@presentation/components/StudioIcons';
 import {
   colors,
   MIN_TOUCH_TARGET_DP,
@@ -127,6 +130,9 @@ export function LastShotReviewModal({
   const [reduceMotionEnabled, setReduceMotionEnabled] = useState(false);
   const [isZoomed, setIsZoomed] = useState(false);
   const [displayScale, setDisplayScale] = useState(1);
+  const [showPoseComparison, setShowPoseComparison] = useState<boolean>(
+    DEFAULT_SHOW_POSE_COMPARISON,
+  );
 
   const canGestureRef = useRef(false);
   canGestureRef.current = Boolean(visible && shot && !imageLoadFailed && !isDeleting);
@@ -235,11 +241,17 @@ export function LastShotReviewModal({
   useEffect(() => {
     setConfirmingDiscard(false);
     setImageLoadFailed(false);
+    setShowPoseComparison(LastShotReviewPolicy.resetPoseComparison());
     gestureModeRef.current = 'NONE';
     movedDuringTapRef.current = false;
     lastTapEpochRef.current = 0;
     syncTransformImmediate(resetPreviewZoom());
   }, [shot?.uri, syncTransformImmediate, visible]);
+
+  const handleTogglePoseComparison = useCallback(() => {
+    setShowPoseComparison((prev) => LastShotReviewPolicy.togglePoseComparison(prev, shot));
+    hapticCueRef.current?.('light');
+  }, [shot]);
 
   const handleFrameLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -387,10 +399,18 @@ export function LastShotReviewModal({
       return;
     }
     setConfirmingDiscard(false);
+    setShowPoseComparison(LastShotReviewPolicy.resetPoseComparison());
     lastTapEpochRef.current = 0;
     syncTransformImmediate(resetPreviewZoom());
     onClose();
   };
+
+  const canComparePose = LastShotReviewPolicy.canCompareWithPose(shot) && !imageLoadFailed;
+  const comparisonOverlay = LastShotReviewPolicy.resolveComparisonOverlay(
+    shot,
+    showPoseComparison,
+    !imageLoadFailed,
+  );
 
   return (
     <Modal
@@ -408,15 +428,46 @@ export function LastShotReviewModal({
             {shot ? <Text style={styles.subtitle}>{formatCaptureTime(shot.capturedAtEpochMs)}</Text> : null}
           </View>
 
-          <Pressable
-            onPress={handleClose}
-            disabled={isDeleting}
-            accessibilityRole="button"
-            accessibilityLabel="Cerrar vista previa"
-            style={({ pressed }) => [styles.closePill, pressed && styles.pressed]}
-          >
-            <Text style={styles.closeText}>Cerrar</Text>
-          </Pressable>
+          <View style={styles.headerActions}>
+            {canComparePose ? (
+              <Pressable
+                onPress={handleTogglePoseComparison}
+                disabled={isDeleting}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: comparisonOverlay.visible }}
+                accessibilityLabel="Comparar foto con la pose"
+                style={({ pressed }) => [
+                  styles.poseComparePill,
+                  comparisonOverlay.visible && styles.poseComparePillActive,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <EyeIcon
+                  visible={comparisonOverlay.visible}
+                  size={15}
+                  color={comparisonOverlay.visible ? colors.accent : colors.textPrimary}
+                />
+                <Text
+                  style={[
+                    styles.poseCompareText,
+                    comparisonOverlay.visible && styles.poseCompareTextActive,
+                  ]}
+                >
+                  Pose
+                </Text>
+              </Pressable>
+            ) : null}
+
+            <Pressable
+              onPress={handleClose}
+              disabled={isDeleting}
+              accessibilityRole="button"
+              accessibilityLabel="Cerrar vista previa"
+              style={({ pressed }) => [styles.closePill, pressed && styles.pressed]}
+            >
+              <Text style={styles.closeText}>Cerrar</Text>
+            </Pressable>
+          </View>
         </View>
 
         <View style={styles.previewFrame} onLayout={handleFrameLayout}>
@@ -445,6 +496,20 @@ export function LastShotReviewModal({
                   resizeMode="contain"
                   onError={() => setImageLoadFailed(true)}
                 />
+                {comparisonOverlay.visible && comparisonOverlay.overlayKey ? (
+                  <Image
+                    source={POSE_OVERLAY_ASSETS[comparisonOverlay.overlayKey]}
+                    style={[
+                      styles.comparisonOverlayImage,
+                      {
+                        opacity: comparisonOverlay.opacity,
+                        transform: [{ scaleX: comparisonOverlay.mirrored ? -1 : 1 }],
+                      },
+                    ]}
+                    resizeMode="contain"
+                    accessibilityElementsHidden
+                  />
+                ) : null}
               </Animated.View>
             ) : (
               <View style={styles.emptyPreview}>
@@ -573,6 +638,35 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     fontWeight: '600',
   },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  poseComparePill: {
+    minHeight: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.floatingPillBorder,
+    backgroundColor: colors.floatingPillBg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  poseComparePillActive: {
+    borderColor: colors.floatingPillActiveBorder,
+    backgroundColor: colors.floatingPillActiveBg,
+  },
+  poseCompareText: {
+    ...typography.caption,
+    color: colors.textPrimary,
+    fontWeight: '600',
+  },
+  poseCompareTextActive: {
+    color: colors.accent,
+  },
   previewFrame: {
     flex: 1,
     borderRadius: radii.lg,
@@ -587,6 +681,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   previewImage: {
+    width: '100%',
+    height: '100%',
+  },
+  comparisonOverlayImage: {
+    ...StyleSheet.absoluteFillObject,
     width: '100%',
     height: '100%',
   },

@@ -471,7 +471,12 @@ export function StudioScreen({
       triggerShutterFlash();
       onHapticCue?.('light');
       const capturedUri = await onCapturePhotoRequest();
-      const recordedShot = LastShotReviewPolicy.createShot(capturedUri, Date.now(), activeGuide);
+      const recordedShot = LastShotReviewPolicy.createShot(
+        capturedUri,
+        Date.now(),
+        activeGuide,
+        overlayMirrored,
+      );
       if (recordedShot) {
         setLastCapturedShot(recordedShot);
       }

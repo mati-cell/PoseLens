@@ -2,7 +2,7 @@
   "expo": {
     "name": "PoseLens",
     "slug": "poselens",
-    "version": "0.1.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "platforms": ["ios", "android"],
@@ -13,21 +13,33 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "PoseLens necesita acceso a la cámara para guías de pose y curaduría de ráfagas."
+          "cameraPermission": "PoseLens necesita acceso a la cámara para guías de pose y curaduría de ráfagas.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       [
         "expo-media-library",
         {
           "photosPermission": "PoseLens necesita acceso a tu galería para guardar las mejores tomas.",
-          "savePhotosPermission": "PoseLens necesita permiso para guardar tus fotos seleccionadas."
+          "savePhotosPermission": "PoseLens necesita permiso para guardar tus fotos seleccionadas.",
+          "granularPermissions": ["photo"]
+        }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "PoseLens usa el sensor de movimiento para mostrar el nivel de horizonte en cámara."
         }
       ]
     ],
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "com.matiasribco.poselens"
     },
     "android": {
+      "package": "com.matiasribco.poselens",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#0B0D12"
       }

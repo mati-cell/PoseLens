@@ -21,6 +21,8 @@ export {
   StudioOnboardingModal,
   type StudioOnboardingModalProps,
 } from './components/StudioOnboardingModal';
+export { StudioToolsModal, type StudioToolsModalProps } from './components/StudioToolsModal';
+export { StudioTopHudBar, type StudioTopHudBarProps } from './components/StudioTopHudBar';
 export {
   CameraStudioContainer,
   type CameraStudioContainerProps,

@@ -11,13 +11,20 @@ import {
 } from 'react-native';
 import {
   FavoritePosesPolicy,
-  type PoseCategory,
   type PoseGuide,
   type PoseGuideId,
   PoseGuideCatalog,
+  type PosePickerFilterTab,
+  PoseSearchPolicy,
+  QUICK_SEARCH_SUGGESTIONS,
 } from '@domain/index';
 import { POSE_OVERLAY_ASSETS } from '@presentation/assets/poseOverlays';
-import { HeartIcon } from '@presentation/components/StudioIcons';
+import {
+  CloseIcon,
+  EyeIcon,
+  HeartIcon,
+  SearchIcon,
+} from '@presentation/components/StudioIcons';
 import {
   colors,
   MIN_TOUCH_TARGET_DP,
@@ -25,8 +32,6 @@ import {
   spacing,
   typography,
 } from '@presentation/theme/tokens';
-
-type PickerFilterTab = 'ALL' | 'FAVORITES' | PoseCategory;
 
 export interface PosePickerModalProps {
   readonly visible: boolean;
@@ -37,7 +42,7 @@ export interface PosePickerModalProps {
   readonly onClose: () => void;
 }
 
-const FILTER_TABS: readonly { readonly id: PickerFilterTab; readonly label: string }[] = [
+const FILTER_TABS: readonly { readonly id: PosePickerFilterTab; readonly label: string }[] = [
   { id: 'ALL', label: 'Todas' },
   { id: 'FAVORITES', label: 'Favoritas' },
   { id: 'PORTRAIT', label: 'Retrato' },
@@ -57,35 +62,18 @@ export function PosePickerModal({
   onSelectGuide,
   onClose,
 }: PosePickerModalProps): React.JSX.Element {
-  const [filterTab, setFilterTab] = useState<PickerFilterTab>('ALL');
+  const [filterTab, setFilterTab] = useState<PosePickerFilterTab>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [inspectedGuide, setInspectedGuide] = useState<PoseGuide | null>(null);
 
   const allGuides = useMemo(() => PoseGuideCatalog.getAll(), []);
-  const visibleGuides = useMemo(() => {
-    let baseList: readonly PoseGuide[];
-    if (filterTab === 'ALL') {
-      baseList = allGuides;
-    } else if (filterTab === 'FAVORITES') {
-      baseList = allGuides.filter((guide) =>
-        FavoritePosesPolicy.isFavorite(favoritePoseIds, guide.id),
-      );
-    } else {
-      baseList = PoseGuideCatalog.getByCategory(filterTab);
-    }
+  const visibleGuides = useMemo(
+    () => PoseSearchPolicy.selectGuidesForPicker(allGuides, filterTab, favoritePoseIds, searchQuery),
+    [allGuides, favoritePoseIds, filterTab, searchQuery],
+  );
 
-    const normalizedQuery = searchQuery.trim().toLowerCase();
-    if (normalizedQuery.length === 0) {
-      return baseList;
-    }
-
-    return baseList.filter(
-      (guide) =>
-        guide.title.toLowerCase().includes(normalizedQuery) ||
-        guide.subjectCue.toLowerCase().includes(normalizedQuery) ||
-        guide.photographerCue.toLowerCase().includes(normalizedQuery),
-    );
-  }, [allGuides, favoritePoseIds, filterTab, searchQuery]);
+  const hasActiveSearch = searchQuery.trim().length > 0;
 
   const handleClose = (): void => {
     setInspectedGuide(null);
@@ -96,14 +84,27 @@ export function PosePickerModal({
     ? FavoritePosesPolicy.isFavorite(favoritePoseIds, inspectedGuide.id)
     : false;
 
+  const countLabel = hasActiveSearch
+    ? visibleGuides.length === 1
+      ? '1 resultado'
+      : `${visibleGuides.length} resultados`
+    : visibleGuides.length === 1
+      ? '1 pose'
+      : `${visibleGuides.length} poses`;
+
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={handleClose}>
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.header}>
-            <Text style={styles.title} numberOfLines={1}>
-              {inspectedGuide ? inspectedGuide.title : 'Catálogo de poses'}
-            </Text>
+            <View style={styles.headerTitleGroup}>
+              <Text style={styles.title} numberOfLines={1}>
+                {inspectedGuide ? inspectedGuide.title : 'Elige una pose'}
+              </Text>
+              {!inspectedGuide ? (
+                <Text style={styles.headerCount}>{countLabel}</Text>
+              ) : null}
+            </View>
 
             <View style={styles.headerActions}>
               {inspectedGuide ? (
@@ -114,11 +115,11 @@ export function PosePickerModal({
                   accessibilityLabel={
                     inspectedIsFavorite ? 'Quitar pose de favoritas' : 'Guardar pose en favoritas'
                   }
-                  style={({ pressed }) => [styles.headerHeartBtn, pressed && styles.pressed]}
+                  style={({ pressed }) => [styles.headerIconBtn, pressed && styles.pressed]}
                 >
                   <HeartIcon
                     filled={inspectedIsFavorite}
-                    size={20}
+                    size={19}
                     color={inspectedIsFavorite ? colors.accent : colors.textSecondary}
                   />
                 </Pressable>
@@ -127,6 +128,7 @@ export function PosePickerModal({
               <Pressable
                 onPress={inspectedGuide ? () => setInspectedGuide(null) : handleClose}
                 accessibilityRole="button"
+                accessibilityLabel={inspectedGuide ? 'Volver al catálogo' : 'Cerrar catálogo de poses'}
                 style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
               >
                 <Text style={styles.closeText}>{inspectedGuide ? 'Volver' : 'Cerrar'}</Text>
@@ -165,14 +167,39 @@ export function PosePickerModal({
             </View>
           ) : (
             <>
-              <TextInput
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                placeholder="Buscar pose (ej. retrato, bolsillo, espejo, selfie…)"
-                placeholderTextColor={colors.textSecondary}
-                style={styles.searchInput}
-                accessibilityLabel="Buscar pose"
-              />
+              <View
+                style={[
+                  styles.searchFieldWrap,
+                  searchFocused && styles.searchFieldFocused,
+                ]}
+              >
+                <SearchIcon
+                  size={17}
+                  color={searchFocused || hasActiveSearch ? colors.accent : colors.textSecondary}
+                />
+                <TextInput
+                  value={searchQuery}
+                  onChangeText={setSearchQuery}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setSearchFocused(false)}
+                  placeholder="Ej. bolsillo, pared, café, espejo…"
+                  placeholderTextColor={colors.textSecondary}
+                  returnKeyType="search"
+                  autoCorrect={false}
+                  style={styles.searchInput}
+                  accessibilityLabel="Buscar pose por nombre o detalle"
+                />
+                {searchQuery.length > 0 ? (
+                  <Pressable
+                    onPress={() => setSearchQuery('')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Limpiar búsqueda"
+                    style={({ pressed }) => [styles.clearSearchBtn, pressed && styles.pressed]}
+                  >
+                    <CloseIcon size={15} color={colors.textSecondary} />
+                  </Pressable>
+                ) : null}
+              </View>
 
               <ScrollView
                 horizontal
@@ -209,36 +236,110 @@ export function PosePickerModal({
 
               <ScrollView
                 contentContainerStyle={styles.gridContainer}
+                keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
               >
-                <Pressable
-                  onPress={() => {
-                    onSelectGuide(null);
-                    onClose();
-                  }}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [
-                    styles.freeCameraRow,
-                    activeGuide === null && styles.cardActive,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.cardTitle}>Sin overlay (cámara limpia)</Text>
-                  <Text style={styles.freeSubtext}>Solo grilla y disparo</Text>
-                </Pressable>
+                {!hasActiveSearch && filterTab === 'ALL' ? (
+                  <Pressable
+                    onPress={() => {
+                      onSelectGuide(null);
+                      onClose();
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Usar cámara limpia sin overlay"
+                    style={({ pressed }) => [
+                      styles.freeCameraRow,
+                      activeGuide === null && styles.cardActive,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <View style={styles.freeCameraLeft}>
+                      <EyeIcon visible={false} size={16} color={colors.textSecondary} />
+                      <Text style={styles.freeTitle}>Sin overlay · cámara limpia</Text>
+                    </View>
+                    {activeGuide === null ? (
+                      <Text style={styles.freeActiveTag}>Activa</Text>
+                    ) : null}
+                  </Pressable>
+                ) : null}
 
                 {visibleGuides.length === 0 ? (
                   <View style={styles.emptyBox}>
-                    <Text style={styles.emptyTitle}>
-                      {filterTab === 'FAVORITES'
-                        ? 'Aún no guardaste poses favoritas'
-                        : 'Sin resultados para tu búsqueda'}
-                    </Text>
-                    <Text style={styles.emptySubtext}>
-                      {filterTab === 'FAVORITES'
-                        ? 'Toca el corazón en cualquier pose del catálogo para tenerla siempre a mano.'
-                        : 'Prueba otra palabra clave o cambia de categoría.'}
-                    </Text>
+                    {filterTab === 'FAVORITES' && !hasActiveSearch ? (
+                      <>
+                        <HeartIcon size={24} color={colors.textSecondary} />
+                        <Text style={styles.emptyTitle}>Sin poses favoritas todavía</Text>
+                        <Text style={styles.emptySubtext}>
+                          Toca el corazón en cualquier pose para guardarla aquí y encontrarla al
+                          instante.
+                        </Text>
+                        <Pressable
+                          onPress={() => setFilterTab('ALL')}
+                          accessibilityRole="button"
+                          style={({ pressed }) => [styles.emptyResetBtn, pressed && styles.pressed]}
+                        >
+                          <Text style={styles.emptyResetText}>Explorar todas las poses</Text>
+                        </Pressable>
+                      </>
+                    ) : (
+                      <>
+                        <SearchIcon size={24} color={colors.textSecondary} />
+                        <Text style={styles.emptyTitle}>
+                          Sin resultados para “{searchQuery.trim()}”
+                        </Text>
+                        <Text style={styles.emptySubtext}>
+                          Prueba con una palabra clave rápida o busca en todas las categorías.
+                        </Text>
+
+                        <View style={styles.suggestionRow}>
+                          {QUICK_SEARCH_SUGGESTIONS.map((term) => (
+                            <Pressable
+                              key={term}
+                              onPress={() => {
+                                setFilterTab('ALL');
+                                setSearchQuery(term);
+                              }}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Buscar ${term}`}
+                              style={({ pressed }) => [
+                                styles.suggestionChip,
+                                pressed && styles.pressed,
+                              ]}
+                            >
+                              <Text style={styles.suggestionChipText}>{term}</Text>
+                            </Pressable>
+                          ))}
+                        </View>
+
+                        <View style={styles.emptyActionsRow}>
+                          {hasActiveSearch ? (
+                            <Pressable
+                              onPress={() => setSearchQuery('')}
+                              accessibilityRole="button"
+                              style={({ pressed }) => [
+                                styles.emptyResetBtn,
+                                pressed && styles.pressed,
+                              ]}
+                            >
+                              <Text style={styles.emptyResetText}>Limpiar búsqueda</Text>
+                            </Pressable>
+                          ) : null}
+
+                          {filterTab !== 'ALL' ? (
+                            <Pressable
+                              onPress={() => setFilterTab('ALL')}
+                              accessibilityRole="button"
+                              style={({ pressed }) => [
+                                styles.emptySecondaryBtn,
+                                pressed && styles.pressed,
+                              ]}
+                            >
+                              <Text style={styles.emptySecondaryText}>Buscar en todas</Text>
+                            </Pressable>
+                          ) : null}
+                        </View>
+                      </>
+                    )}
                   </View>
                 ) : (
                   <View style={styles.grid}>
@@ -251,7 +352,7 @@ export function PosePickerModal({
                           key={guide.id}
                           style={[styles.card, selected && styles.cardActive]}
                         >
-                          <View style={styles.cardImageWrap}>
+                          <View style={styles.cardStage}>
                             <Pressable
                               onPress={() => setInspectedGuide(guide)}
                               accessibilityRole="button"
@@ -285,7 +386,7 @@ export function PosePickerModal({
                             >
                               <HeartIcon
                                 filled={isFav}
-                                size={17}
+                                size={16}
                                 color={isFav ? colors.accent : colors.textSecondary}
                               />
                             </Pressable>
@@ -293,9 +394,12 @@ export function PosePickerModal({
 
                           <Pressable
                             onPress={() => setInspectedGuide(guide)}
-                            style={({ pressed }) => pressed && styles.pressed}
+                            style={({ pressed }) => [styles.cardFooter, pressed && styles.pressed]}
                           >
-                            <Text style={[styles.cardTitle, selected && styles.cardTitleActive]}>
+                            <Text
+                              numberOfLines={2}
+                              style={[styles.cardTitle, selected && styles.cardTitleActive]}
+                            >
                               {guide.title}
                             </Text>
                           </Pressable>
@@ -316,8 +420,8 @@ export function PosePickerModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(8, 9, 12, 0.88)',
-    paddingTop: spacing.xxl,
+    backgroundColor: 'rgba(8, 9, 12, 0.90)',
+    paddingTop: spacing.xl,
     justifyContent: 'flex-end',
   },
   sheet: {
@@ -336,12 +440,25 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
+  headerTitleGroup: {
+    flex: 1,
+    gap: 2,
+  },
+  title: {
+    ...typography.title,
+    color: colors.textPrimary,
+  },
+  headerCount: {
+    ...typography.monoMetric,
+    fontSize: 12,
+    color: colors.textSecondary,
+  },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
   },
-  headerHeartBtn: {
+  headerIconBtn: {
     width: MIN_TOUCH_TARGET_DP,
     height: MIN_TOUCH_TARGET_DP,
     borderRadius: radii.pill,
@@ -351,11 +468,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: {
-    ...typography.title,
-    color: colors.textPrimary,
-    flex: 1,
-  },
   closeBtn: {
     minHeight: MIN_TOUCH_TARGET_DP,
     paddingHorizontal: spacing.md,
@@ -363,23 +475,44 @@ const styles = StyleSheet.create({
   },
   closeText: {
     ...typography.caption,
+    fontSize: 13,
     color: colors.accent,
   },
-  searchInput: {
+  searchFieldWrap: {
     minHeight: MIN_TOUCH_TARGET_DP,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.floatingPillBorder,
+    borderColor: colors.borderSubtle,
     borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  searchFieldFocused: {
+    borderColor: colors.floatingPillActiveBorder,
+  },
+  searchInput: {
+    flex: 1,
+    minHeight: MIN_TOUCH_TARGET_DP,
     color: colors.textPrimary,
     ...typography.body,
+    paddingVertical: spacing.xs,
+  },
+  clearSearchBtn: {
+    width: MIN_TOUCH_TARGET_DP,
+    height: MIN_TOUCH_TARGET_DP,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radii.pill,
   },
   categoryScroll: {
     flexGrow: 0,
   },
   categoryRow: {
     gap: spacing.xs,
+    paddingRight: spacing.md,
   },
   categoryTab: {
     minHeight: MIN_TOUCH_TARGET_DP,
@@ -418,17 +551,29 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  freeSubtext: {
+  freeCameraLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  freeTitle: {
     ...typography.caption,
-    color: colors.textSecondary,
+    fontSize: 13,
+    color: colors.textPrimary,
+    fontWeight: '500',
+  },
+  freeActiveTag: {
+    ...typography.caption,
+    color: colors.accent,
+    fontWeight: '600',
   },
   emptyBox: {
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.floatingPillBorder,
     borderRadius: radii.md,
-    padding: spacing.lg,
-    gap: spacing.xs,
+    padding: spacing.xl,
+    gap: spacing.sm,
     alignItems: 'center',
   },
   emptyTitle: {
@@ -442,6 +587,62 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 18,
   },
+  suggestionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    marginTop: spacing.xs,
+  },
+  suggestionChip: {
+    minHeight: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.floatingPillBg,
+    borderWidth: 1,
+    borderColor: colors.floatingPillBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  suggestionChipText: {
+    ...typography.caption,
+    color: colors.textPrimary,
+  },
+  emptyActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  emptyResetBtn: {
+    minHeight: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.pill,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptyResetText: {
+    ...typography.caption,
+    color: colors.textOnAccent,
+    fontWeight: '600',
+  },
+  emptySecondaryBtn: {
+    minHeight: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.floatingPillBorder,
+    backgroundColor: colors.surfaceElevated,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emptySecondaryText: {
+    ...typography.caption,
+    color: colors.textPrimary,
+    fontWeight: '500',
+  },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -449,26 +650,24 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '48.5%',
-    backgroundColor: colors.surface,
+    backgroundColor: '#0C0E13',
     borderWidth: 1,
     borderColor: colors.floatingPillBorder,
     borderRadius: radii.md,
-    padding: spacing.sm,
-    gap: spacing.xs,
+    overflow: 'hidden',
   },
   cardActive: {
     borderColor: colors.accent,
   },
-  cardImageWrap: {
-    height: 175,
-    backgroundColor: '#050608',
-    borderRadius: radii.sm,
-    overflow: 'hidden',
+  cardStage: {
+    height: 204,
     position: 'relative',
   },
   cardImagePressable: {
     flex: 1,
-    padding: spacing.xs,
+    paddingTop: spacing.sm,
+    paddingHorizontal: spacing.xs,
+    paddingBottom: spacing.xs,
   },
   cardImage: {
     width: '100%',
@@ -487,12 +686,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  cardFooter: {
+    backgroundColor: colors.surface,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    minHeight: 50,
+    justifyContent: 'center',
+  },
   cardTitle: {
     ...typography.caption,
+    fontSize: 13,
+    lineHeight: 17,
     color: colors.textPrimary,
+    fontWeight: '500',
   },
   cardTitleActive: {
     color: colors.accent,
+    fontWeight: '600',
   },
   detailView: {
     flex: 1,
@@ -500,7 +712,7 @@ const styles = StyleSheet.create({
   },
   detailImageBox: {
     flex: 1,
-    backgroundColor: '#050608',
+    backgroundColor: '#0C0E13',
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.floatingPillBorder,
@@ -530,7 +742,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
   },
   usePoseButton: {
-    minHeight: MIN_TOUCH_TARGET_DP,
+    minHeight: 48,
     borderRadius: radii.pill,
     backgroundColor: colors.accent,
     alignItems: 'center',

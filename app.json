@@ -1,11 +1,14 @@
 {
   "expo": {
     "name": "PoseLens",
-    "slug": "poselens",
+    "slug": "mts",
     "version": "1.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "platforms": ["ios", "android"],
+    "platforms": [
+      "ios",
+      "android"
+    ],
     "experiments": {
       "tsconfigPaths": true
     },
@@ -23,7 +26,9 @@
         {
           "photosPermission": "PoseLens necesita acceso a tu galería para guardar las mejores tomas.",
           "savePhotosPermission": "PoseLens necesita permiso para guardar tus fotos seleccionadas.",
-          "granularPermissions": ["photo"]
+          "granularPermissions": [
+            "photo"
+          ]
         }
       ],
       [
@@ -42,7 +47,20 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#0B0D12"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.READ_MEDIA_IMAGES"
+      ]
+    },
+    "extra": {
+      "eas": {
+        "projectId": "9704676c-473c-4a4e-befd-fb5950bb4033"
       }
-    }
+    },
+    "owner": "ribopps-team"
   }
 }

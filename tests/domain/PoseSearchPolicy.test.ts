@@ -20,6 +20,16 @@ describe('PoseSearchPolicy', () => {
 
     const comboMatches = PoseSearchPolicy.filterGuides(allGuides, 'espejo sentado');
     expect(comboMatches.map((guide) => guide.id)).toEqual(['mirror_seated_low']);
+
+    expect(
+      PoseSearchPolicy.filterGuides(allGuides, 'cinturon').map((guide) => guide.id),
+    ).toContain('standing_belt_adjust');
+    expect(
+      PoseSearchPolicy.filterGuides(allGuides, 'cuclillas').map((guide) => guide.id),
+    ).toContain('mirror_side_crouch');
+    expect(
+      PoseSearchPolicy.filterGuides(allGuides, 'mejilla').map((guide) => guide.id),
+    ).toContain('portrait_hand_on_cheek');
   });
 
   it('ranks title matches ahead of cue-only matches while returning all guides for blank queries', () => {
@@ -46,7 +56,7 @@ describe('PoseSearchPolicy', () => {
       favorites,
       '',
     );
-    expect(categoryAll).toHaveLength(6);
+    expect(categoryAll).toEqual(PoseGuideCatalog.getByCategory('STANDING'));
 
     expect(QUICK_SEARCH_SUGGESTIONS.length).toBeGreaterThanOrEqual(4);
   });

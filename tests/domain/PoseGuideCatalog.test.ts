@@ -3,22 +3,22 @@ import type { PoseCategory } from '@domain/models/PoseGuide';
 import { PoseGuideCatalog } from '@domain/models/PoseGuideCatalog';
 
 const EXPECTED_CATEGORY_COUNTS: Record<PoseCategory, number> = {
-  STANDING: 6,
+  STANDING: 9,
   LEANING: 5,
-  SEATED: 5,
+  SEATED: 7,
   WALKING: 4,
-  MIRROR: 4,
-  SELFIE: 4,
-  PORTRAIT: 4,
+  MIRROR: 5,
+  SELFIE: 5,
+  PORTRAIT: 5,
 };
 
 describe('PoseGuideCatalog', () => {
-  it('contains 32 unique male pose guides across 7 categories with subjectCue and photographerCue', () => {
+  it('contains 40 unique male pose guides across 7 categories with subjectCue and photographerCue', () => {
     const all = PoseGuideCatalog.getAll();
     const ids = new Set(all.map((guide) => guide.id));
 
-    expect(all).toHaveLength(32);
-    expect(ids.size).toBe(32);
+    expect(all).toHaveLength(40);
+    expect(ids.size).toBe(40);
 
     for (const guide of all) {
       expect(guide.title.trim().length).toBeGreaterThan(0);
@@ -35,13 +35,21 @@ describe('PoseGuideCatalog', () => {
     }
   });
 
-  it('exposes standing_pockets_stride as default guide and resolves findById', () => {
+  it('exposes standing_pockets_stride as default guide and resolves findById including new high-impact poses', () => {
     const defaultGuide = PoseGuideCatalog.getDefault();
 
     expect(defaultGuide.id).toBe('standing_pockets_stride');
     expect(PoseGuideCatalog.findById('selfie_hand_chin')?.category).toBe('SELFIE');
+    expect(PoseGuideCatalog.findById('selfie_sunglasses')?.category).toBe('SELFIE');
     expect(PoseGuideCatalog.findById('mirror_classic_chest')?.category).toBe('MIRROR');
+    expect(PoseGuideCatalog.findById('mirror_side_crouch')?.category).toBe('MIRROR');
+    expect(PoseGuideCatalog.findById('standing_jacket_put_on')?.category).toBe('STANDING');
+    expect(PoseGuideCatalog.findById('standing_belt_adjust')?.category).toBe('STANDING');
+    expect(PoseGuideCatalog.findById('standing_coffee_hold')?.category).toBe('STANDING');
+    expect(PoseGuideCatalog.findById('seated_long_legs')?.category).toBe('SEATED');
+    expect(PoseGuideCatalog.findById('seated_crossed_look_away')?.category).toBe('SEATED');
     expect(PoseGuideCatalog.findById('portrait_collar_adjust')?.category).toBe('PORTRAIT');
+    expect(PoseGuideCatalog.findById('portrait_hand_on_cheek')?.category).toBe('PORTRAIT');
     expect(PoseGuideCatalog.findById('unknown_pose')).toBeUndefined();
   });
 });

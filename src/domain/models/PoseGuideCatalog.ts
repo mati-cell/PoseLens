@@ -1,7 +1,7 @@
 import type { PoseCategory, PoseGuide, PoseSubjectGender } from '@domain/models/PoseGuide';
 
 const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
-  // A. STANDING (6)
+  // A. STANDING (9)
   {
     id: 'standing_pockets_stride',
     title: 'Bolsillos + paso',
@@ -10,6 +10,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'standing_pockets_stride',
     subjectCue: 'Una mano en el bolsillo del pantalón, la otra suelta, un pie adelante y torso en 3/4.',
     photographerCue: 'Tomar desde la altura de la cintura/pecho, dejando aire arriba.',
+    shotPlan: { cameraHeight: 'WAIST', recommendedZoom: 1, angleHint: 'Recto' },
   },
   {
     id: 'standing_cuff_adjust',
@@ -19,6 +20,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'standing_cuff_adjust',
     subjectCue: 'Mirando levemente hacia abajo mientras se acomoda el reloj o la manga con la otra mano.',
     photographerCue: 'Plano medio (desde las rodillas hacia arriba), luz lateral.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1.5, angleHint: 'Recto' },
   },
   {
     id: 'standing_arms_relaxed',
@@ -28,6 +30,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'standing_arms_relaxed',
     subjectCue: 'Hombros abajo, brazos cruzados sin apretar, mentón apenas levantado, mirada al costado.',
     photographerCue: 'A la altura de los ojos, con fondo desenfocado si es posible.',
+    shotPlan: { cameraHeight: 'EYE_LEVEL', recommendedZoom: 1.5, angleHint: 'Recto' },
   },
   {
     id: 'standing_jacket_shoulder',
@@ -37,6 +40,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'standing_jacket_shoulder',
     subjectCue: 'Campera o buzo colgado sobre un hombro sostenido con dos dedos; cuerpo recto y relajado.',
     photographerCue: 'Tomar de frente en 3/4 a distancia media.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1, angleHint: 'Recto' },
   },
   {
     id: 'standing_both_pockets',
@@ -46,6 +50,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'standing_both_pockets',
     subjectCue: 'Ambas manos en los bolsillos (pulgares afuera), peso cargado en una pierna, cabeza girada.',
     photographerCue: 'Cuerpo entero o plano americano, ángulo recto.',
+    shotPlan: { cameraHeight: 'WAIST', recommendedZoom: 1, angleHint: 'Recto' },
   },
   {
     id: 'standing_hair_fix',
@@ -55,6 +60,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'standing_hair_fix',
     subjectCue: 'Una mano pasando suavemente por el pelo o la nuca, la otra abajo, expresión tranquila.',
     photographerCue: 'Plano medio, aprovechar luz natural lateral.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1.5, angleHint: 'Recto' },
   },
   {
     id: 'standing_jacket_put_on',
@@ -64,6 +70,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'standing_jacket_put_on',
     subjectCue: 'Pasando el brazo mientras acomoda la campera sobre los hombros con naturalidad.',
     photographerCue: 'Plano entero o americano en tres cuartos con luz lateral suave.',
+    shotPlan: { cameraHeight: 'WAIST', recommendedZoom: 1, angleHint: 'Recto' },
   },
   {
     id: 'standing_belt_adjust',
@@ -73,6 +80,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'standing_belt_adjust',
     subjectCue: 'De pie en tres cuartos acomodando suavemente la hebilla o pretina mientras mira al costado.',
     photographerCue: 'Plano entero o desde las rodillas dejando aire arriba y luz limpia.',
+    shotPlan: { cameraHeight: 'WAIST', recommendedZoom: 1, angleHint: 'Recto' },
   },
   {
     id: 'standing_coffee_hold',
@@ -82,6 +90,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'standing_coffee_hold',
     subjectCue: 'Vaso de café a la altura del pecho con una mano, la otra en el bolsillo y mirada lateral.',
     photographerCue: 'Cuerpo entero a la altura del pecho, cuidando que el vaso no tape el rostro.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1, angleHint: 'Recto' },
   },
 
   // B. LEANING (5)
@@ -93,6 +102,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'leaning_wall_shoulder',
     subjectCue: 'Un hombro apoyado en la pared, una pierna recta y la otra doblada con el pie atrás.',
     photographerCue: 'En ángulo diagonal (45°) respecto a la pared.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1, angleHint: 'Recto' },
   },
   {
     id: 'leaning_railing_back',
@@ -102,6 +112,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'leaning_railing_back',
     subjectCue: 'Apoyado con los antebrazos hacia atrás en un muro o baranda, mirando hacia el costado.',
     photographerCue: 'Encuadre amplio para mostrar el entorno.',
+    shotPlan: { cameraHeight: 'WAIST', recommendedZoom: 1, angleHint: 'Recto' },
   },
   {
     id: 'leaning_railing_front',
@@ -111,6 +122,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'leaning_railing_front',
     subjectCue: 'Ambos antebrazos apoyados adelante en una baranda/balcón, cuerpo ligeramente inclinado.',
     photographerCue: 'Tomar un poco desde el costado a la altura del hombro.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1.5, angleHint: 'Recto' },
   },
   {
     id: 'leaning_back_wall_cross',
@@ -120,6 +132,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'leaning_back_wall_cross',
     subjectCue: 'Espalda apoyada en pared, una mano en el bolsillo, un tobillo cruzado sobre el otro.',
     photographerCue: 'Plano entero, centrando al sujeto en la vertical.',
+    shotPlan: { cameraHeight: 'WAIST', recommendedZoom: 1, angleHint: 'Recto' },
   },
   {
     id: 'leaning_car_or_post',
@@ -129,9 +142,10 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'leaning_car_or_post',
     subjectCue: 'Un brazo arriba apoyado en una columna o marco, cuerpo inclinado hacia el lado contrario.',
     photographerCue: 'Desde la altura del pecho, ángulo ligeramente abierto.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1, angleHint: 'Recto' },
   },
 
-  // C. SEATED (5)
+  // C. SEATED (7)
   {
     id: 'seated_steps_elbows',
     title: 'Escalón urbano abierto',
@@ -140,6 +154,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'seated_steps_elbows',
     subjectCue: 'Sentado en escalón, codos apoyados sobre las rodillas, manos sueltas juntas, postura relajada.',
     photographerCue: 'Desde un poco más abajo para estilizar la postura.',
+    shotPlan: { cameraHeight: 'LOW', recommendedZoom: 1, angleHint: 'Leve contrapicado' },
   },
   {
     id: 'seated_steps_chin',
@@ -149,6 +164,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'seated_steps_chin',
     subjectCue: 'Una pierna estirada un escalón abajo y la otra doblada; codo en la rodilla sosteniendo el mentón.',
     photographerCue: 'Frente en 3/4, dejando espacio sobre la cabeza.',
+    shotPlan: { cameraHeight: 'WAIST', recommendedZoom: 1.5, angleHint: 'Recto' },
   },
   {
     id: 'seated_chair_relaxed',
@@ -158,6 +174,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'seated_chair_relaxed',
     subjectCue: 'Sentado de costado en una silla, un brazo sobre el respaldo y la otra mano en el muslo.',
     photographerCue: 'A la altura de los ojos desde el frente.',
+    shotPlan: { cameraHeight: 'EYE_LEVEL', recommendedZoom: 1.5, angleHint: 'Recto' },
   },
   {
     id: 'seated_cafe_table',
@@ -167,6 +184,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'seated_cafe_table',
     subjectCue: 'Antebrazos apoyados en la mesa, cuerpo levemente hacia adelante junto a un café/vaso, mirada al costado.',
     photographerCue: 'Desde el asiento de enfrente a la altura del pecho.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1.5, angleHint: 'Recto' },
   },
   {
     id: 'seated_bench_wide',
@@ -176,6 +194,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'seated_bench_wide',
     subjectCue: 'Un brazo extendido sobre el respaldo del banco, piernas separadas de forma natural, cabeza apenas inclinada.',
     photographerCue: 'Plano medio-amplio desde diagonal frontal.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1, angleHint: 'Recto' },
   },
   {
     id: 'seated_long_legs',
@@ -185,6 +204,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'seated_long_legs',
     subjectCue: 'Sentado al borde del escalón o banco estirando las piernas en diagonal hacia el frente.',
     photographerCue: 'Disparar desde ángulo diagonal frontal bajo sin cortar las zapatillas.',
+    shotPlan: { cameraHeight: 'LOW', recommendedZoom: 1, angleHint: 'Leve contrapicado' },
   },
   {
     id: 'seated_crossed_look_away',
@@ -194,6 +214,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'seated_crossed_look_away',
     subjectCue: 'Tobillo cruzado sobre la rodilla opuesta, manos relajadas y mirada calma hacia un lado.',
     photographerCue: 'A la altura de los ojos en tres cuartos, dejando aire hacia el lado donde mira.',
+    shotPlan: { cameraHeight: 'EYE_LEVEL', recommendedZoom: 1.5, angleHint: 'Recto' },
   },
 
   // D. WALKING (4)
@@ -205,6 +226,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'walking_side_stride',
     subjectCue: 'Dando un paso firme de costado, manos sueltas o una en el bolsillo, mirando hacia adelante.',
     photographerCue: 'Usar ráfaga de 3 a 5 fotos siguiendo el paso.',
+    shotPlan: { cameraHeight: 'LOW', recommendedZoom: 1, angleHint: 'Leve contrapicado' },
   },
   {
     id: 'walking_over_shoulder',
@@ -214,6 +236,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'walking_over_shoulder',
     subjectCue: 'Caminando en diagonal de espaldas y girando solo la cabeza sobre el hombro hacia el lente.',
     photographerCue: 'Altura de pecho, dejar aire hacia el lado donde camina.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1, angleHint: 'Recto' },
   },
   {
     id: 'walking_towards_camera',
@@ -223,6 +246,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'walking_towards_camera',
     subjectCue: 'Paso natural hacia la cámara, brazos en movimiento relajado, mirada al suelo o al frente.',
     photographerCue: 'Mantener la cámara estable a la altura de la cintura.',
+    shotPlan: { cameraHeight: 'WAIST', recommendedZoom: 1, angleHint: 'Recto' },
   },
   {
     id: 'walking_sunglasses_fix',
@@ -232,9 +256,10 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'walking_sunglasses_fix',
     subjectCue: 'Caminando lento mientras acomoda los anteojos de sol con una mano.',
     photographerCue: 'Capturar en pleno movimiento con buena luz frontal.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1.5, angleHint: 'Recto' },
   },
 
-  // E. MIRROR (4)
+  // E. MIRROR (5)
   {
     id: 'mirror_classic_chest',
     title: 'Espejo clásico',
@@ -243,6 +268,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'mirror_classic_chest',
     subjectCue: 'Celular a la altura del pecho (sin tapar la cara), mano libre en el bolsillo, peso en una pierna.',
     photographerCue: 'Mantener el teléfono recto y el lente limpio.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1, angleHint: 'Recto' },
   },
   {
     id: 'mirror_seated_low',
@@ -252,6 +278,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'mirror_seated_low',
     subjectCue: 'Sentado en cama o silla frente al espejo, celular en una mano a la altura del torso, otra mano en la rodilla.',
     photographerCue: 'Evitar encender flash para no quemar el reflejo.',
+    shotPlan: { cameraHeight: 'WAIST', recommendedZoom: 1, angleHint: 'Recto' },
   },
   {
     id: 'mirror_hip_casual',
@@ -261,6 +288,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'mirror_hip_casual',
     subjectCue: 'Cuerpo girado 3/4 hacia el espejo, celular más bajo mirando hacia la pantalla o el reflejo.',
     photographerCue: 'Alinear el teléfono con el borde vertical del espejo.',
+    shotPlan: { cameraHeight: 'WAIST', recommendedZoom: 1, angleHint: 'Recto' },
   },
   {
     id: 'mirror_face_hidden',
@@ -270,6 +298,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'mirror_face_hidden',
     subjectCue: 'Celular ligeramente más arriba cubriendo parcialmente la boca/mentón, hombros derechos, outfit protagonista.',
     photographerCue: 'Buscar luz uniforme desde arriba o costado.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1, angleHint: 'Recto' },
   },
   {
     id: 'mirror_side_crouch',
@@ -279,9 +308,10 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'mirror_side_crouch',
     subjectCue: 'En cuclillas en ángulo de 45° frente al espejo, celular al pecho y mano libre apoyada en la rodilla.',
     photographerCue: 'Encuadrar de cuerpo completo mostrando zapatillas y silueta sin cortar arriba.',
+    shotPlan: { cameraHeight: 'LOW', recommendedZoom: 1, angleHint: 'Recto' },
   },
 
-  // F. SELFIE (4)
+  // F. SELFIE (5)
   {
     id: 'selfie_high_three_quarter',
     title: 'Ángulo alto 3/4',
@@ -290,6 +320,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'selfie_high_three_quarter',
     subjectCue: 'Brazo estirado levemente arriba y al costado, cara girada 20° para marcar mandíbula.',
     photographerCue: 'Buscar luz natural de frente o 45°, evitar contraluz.',
+    shotPlan: { cameraHeight: 'HIGH', recommendedZoom: 1, angleHint: 'Leve picado' },
   },
   {
     id: 'selfie_eye_level_calm',
@@ -299,6 +330,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'selfie_eye_level_calm',
     subjectCue: 'Teléfono frente a los ojos a brazo medio, hombros relajados, sonrisa sutil o gesto neutro.',
     photographerCue: 'Dejar aire sobre la cabeza sin cortar la frente.',
+    shotPlan: { cameraHeight: 'EYE_LEVEL', recommendedZoom: 1, angleHint: 'Recto' },
   },
   {
     id: 'selfie_hand_chin',
@@ -308,6 +340,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'selfie_hand_chin',
     subjectCue: 'Mano libre tocando suavemente la nuca, el mentón o la mandíbula; cabeza levemente inclinada.',
     photographerCue: 'Acercar la luz natural hacia el lado iluminado del rostro.',
+    shotPlan: { cameraHeight: 'EYE_LEVEL', recommendedZoom: 1, angleHint: 'Leve picado' },
   },
   {
     id: 'selfie_outdoor_horizon',
@@ -317,6 +350,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'selfie_outdoor_horizon',
     subjectCue: 'Brazo extendido en diagonal mostrando el lugar detrás, cuerpo un poco girado respecto al lente.',
     photographerCue: 'Usar angular normal (1×) sin acercar demasiado la cara.',
+    shotPlan: { cameraHeight: 'HIGH', recommendedZoom: 1, angleHint: 'Leve picado' },
   },
   {
     id: 'selfie_sunglasses',
@@ -326,9 +360,10 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'selfie_sunglasses',
     subjectCue: 'Rostro girado 20° con lentes de sol y mano libre sosteniendo suavemente el marco lateral.',
     photographerCue: 'Lente normal (1×) a brazo medio con luz frontal uniforme sin reflejos fuertes.',
+    shotPlan: { cameraHeight: 'EYE_LEVEL', recommendedZoom: 1, angleHint: 'Recto' },
   },
 
-  // G. PORTRAIT (4)
+  // G. PORTRAIT (5)
   {
     id: 'portrait_collar_adjust',
     title: 'Ajustando cuello o solapa',
@@ -337,6 +372,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'portrait_collar_adjust',
     subjectCue: 'Busto en 3/4 con una mano acomodando la solapa; hombros relajados y mirada calma al lente.',
     photographerCue: 'Plano medio corto desde el pecho, altura de los ojos y luz suave lateral.',
+    shotPlan: { cameraHeight: 'EYE_LEVEL', recommendedZoom: 2, angleHint: 'Recto' },
   },
   {
     id: 'portrait_profile_turn',
@@ -346,6 +382,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'portrait_profile_turn',
     subjectCue: 'Torso en diagonal y cabeza girada en perfil 3/4 con mentón levemente elevado.',
     photographerCue: 'Buscar luz lateral para perfilar la mandíbula y dejar aire hacia la mirada.',
+    shotPlan: { cameraHeight: 'EYE_LEVEL', recommendedZoom: 2, angleHint: 'Recto' },
   },
   {
     id: 'portrait_arms_folded_close',
@@ -355,6 +392,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'portrait_arms_folded_close',
     subjectCue: 'Hombros bajos, antebrazos cruzados en el borde inferior y leve inclinación hacia adelante.',
     photographerCue: 'Usar zoom 1.5× o 2× a distancia corta para comprimir fondo y suavizar facciones.',
+    shotPlan: { cameraHeight: 'EYE_LEVEL', recommendedZoom: 2, angleHint: 'Recto' },
   },
   {
     id: 'portrait_over_shoulder_close',
@@ -364,6 +402,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'portrait_over_shoulder_close',
     subjectCue: 'Espalda y torso girados tres cuartos, volviendo el rostro con calma por encima del hombro.',
     photographerCue: 'Altura de los ojos con fondo despejado en la dirección de la mirada.',
+    shotPlan: { cameraHeight: 'EYE_LEVEL', recommendedZoom: 2, angleHint: 'Recto' },
   },
   {
     id: 'portrait_hand_on_cheek',
@@ -373,6 +412,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'portrait_hand_on_cheek',
     subjectCue: 'Una mano apoyada suavemente sobre la mejilla y mandíbula mientras inclina levemente la cabeza.',
     photographerCue: 'Plano corto desde el pecho a la altura de los ojos con luz suave lateral.',
+    shotPlan: { cameraHeight: 'EYE_LEVEL', recommendedZoom: 2, angleHint: 'Recto' },
   },
 ]);
 

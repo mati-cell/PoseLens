@@ -1,3 +1,5 @@
+import type { CameraShotPlan } from '@domain/validation/ShotPlanPolicy';
+
 export type PoseCategory =
   | 'STANDING'
   | 'LEANING'
@@ -64,4 +66,5 @@ export interface PoseGuide {
   readonly overlayKey: PoseOverlayKey;
   readonly subjectCue: string;
   readonly photographerCue: string;
+  readonly shotPlan?: CameraShotPlan | undefined;
 }

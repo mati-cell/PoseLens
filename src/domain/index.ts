@@ -160,6 +160,14 @@ export {
   QUICK_SEARCH_SUGGESTIONS,
 } from './validation/PoseSearchPolicy';
 export { MAX_SESSION_HISTORY, SessionHistoryPolicy } from './validation/SessionHistoryPolicy';
+export {
+  CAMERA_HEIGHT_LABELS,
+  CAMERA_HEIGHTS,
+  type CameraHeight,
+  type CameraShotPlan,
+  type RecommendedZoomMultiplier,
+  ShotPlanPolicy,
+} from './validation/ShotPlanPolicy';
 export { type ShotComparisonPair, ShotComparisonPolicy } from './validation/ShotComparisonPolicy';
 export {
   DEFAULT_JPEG_QUALITY,

@@ -46,7 +46,10 @@ describe('Domain Models', () => {
     expect(curated.category).toBe('POST');
   });
 
-  it('defaults showCompositionGrid to false in DEFAULT_STUDIO_PREFERENCES', () => {
+  it('defaults showCompositionGrid and intervalometer values safely in DEFAULT_STUDIO_PREFERENCES', () => {
     expect(DEFAULT_STUDIO_PREFERENCES.showCompositionGrid).toBe(false);
+    expect(DEFAULT_STUDIO_PREFERENCES.timerSeconds).toBe(0);
+    expect(DEFAULT_STUDIO_PREFERENCES.intervalShotCount).toBe(1);
+    expect(DEFAULT_STUDIO_PREFERENCES.intervalSeconds).toBe(3);
   });
 });

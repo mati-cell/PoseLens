@@ -1,8 +1,10 @@
 import type * as FileSystemModule from 'expo-file-system';
 import {
   CameraFlashPolicy,
+  CaptureTimerPolicy,
   DEFAULT_STUDIO_PREFERENCES,
   FavoritePosesPolicy,
+  IntervalometerPolicy,
   type PreferencesPort,
   type StudioPreferences,
 } from '@domain/index';
@@ -44,8 +46,16 @@ export class ExpoPreferencesAdapter implements PreferencesPort {
             : DEFAULT_STUDIO_PREFERENCES.showCompositionGrid,
         timerSeconds:
           typeof parsed['timerSeconds'] === 'number'
-            ? (parsed['timerSeconds'] as StudioPreferences['timerSeconds'])
+            ? CaptureTimerPolicy.normalize(parsed['timerSeconds'])
             : DEFAULT_STUDIO_PREFERENCES.timerSeconds,
+        intervalShotCount:
+          'intervalShotCount' in parsed
+            ? IntervalometerPolicy.sanitizeShotCount(parsed['intervalShotCount'])
+            : DEFAULT_STUDIO_PREFERENCES.intervalShotCount,
+        intervalSeconds:
+          'intervalSeconds' in parsed
+            ? IntervalometerPolicy.sanitizeIntervalSeconds(parsed['intervalSeconds'])
+            : DEFAULT_STUDIO_PREFERENCES.intervalSeconds,
         burstCount:
           typeof parsed['burstCount'] === 'number'
             ? parsed['burstCount']

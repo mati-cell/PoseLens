@@ -185,3 +185,18 @@ export function TrashIcon({ size = 16, color = '#F4F6FA' }: IconProps): React.JS
     </Svg>
   );
 }
+
+export function KeyIcon({ size = 15, color = '#F4F6FA' }: IconProps): React.JSX.Element {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Circle cx={8.5} cy={15} r={4.2} stroke={color} strokeWidth={1.8} />
+      <Path
+        d="M11.6 12L19.5 4.2M16.8 6.9L19.4 9.5M14.3 9.4L16.5 11.6"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}

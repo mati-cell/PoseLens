@@ -12,9 +12,12 @@ export interface GeminiPart {
 }
 
 export interface GeminiClientOptions {
-  readonly apiKey: string;
-  readonly model?: string;
-  readonly fetchFn?: typeof fetch;
+  readonly apiKey?: string | undefined;
+  readonly resolveApiKey?:
+    | (() => string | null | undefined | Promise<string | null | undefined>)
+    | undefined;
+  readonly model?: string | undefined;
+  readonly fetchFn?: typeof fetch | undefined;
 }
 
 interface GeminiApiResponse {
@@ -26,22 +29,40 @@ interface GeminiApiResponse {
 }
 
 export class GeminiHttpClient {
-  private readonly apiKey: string;
+  private readonly staticApiKey: string;
+  private readonly resolveApiKeyFn:
+    | (() => string | null | undefined | Promise<string | null | undefined>)
+    | undefined;
   private readonly model: string;
   private readonly fetchFn: typeof fetch;
 
   constructor(options: GeminiClientOptions) {
-    if (options.apiKey.trim().length === 0) {
+    const cleanStaticKey = options.apiKey?.trim() ?? '';
+    if (options.resolveApiKey === undefined && cleanStaticKey.length === 0) {
       throw new InfrastructureError('MISSING_GEMINI_API_KEY', 'Gemini API key is required.');
     }
-    this.apiKey = options.apiKey.trim();
+    this.staticApiKey = cleanStaticKey;
+    this.resolveApiKeyFn = options.resolveApiKey;
     const rawModel = options.model?.trim() || DEFAULT_GEMINI_MODEL;
     this.model = rawModel.replace(/^models\//, '');
     this.fetchFn = options.fetchFn ?? fetch;
   }
 
+  private async getActiveApiKey(): Promise<string> {
+    const raw = this.resolveApiKeyFn ? await this.resolveApiKeyFn() : this.staticApiKey;
+    const clean = typeof raw === 'string' ? raw.trim() : '';
+    if (clean.length === 0) {
+      throw new InfrastructureError(
+        'MISSING_GEMINI_API_KEY',
+        'Configura tu clave de Google Gemini para usar esta función.',
+      );
+    }
+    return clean;
+  }
+
   async generateJsonText(parts: readonly GeminiPart[]): Promise<string> {
-    const endpoint = `${GEMINI_API_BASE_URL}/${encodeURIComponent(this.model)}:generateContent?key=${encodeURIComponent(this.apiKey)}`;
+    const activeApiKey = await this.getActiveApiKey();
+    const endpoint = `${GEMINI_API_BASE_URL}/${encodeURIComponent(this.model)}:generateContent?key=${encodeURIComponent(activeApiKey)}`;
 
     let response: Response;
     try {

@@ -6,6 +6,7 @@ import {
   CameraFlashPolicy,
   type CuratedShotResult,
   type CurationSessionRecord,
+  type GeminiKeyStatus,
   LIVE_HUD_JPEG_QUALITY,
   LIVE_HUD_MAX_IMAGE_EDGE_PX,
   type ShotCandidate,
@@ -37,6 +38,9 @@ export function CameraStudioContainer({
   const [flashMode, setFlashMode] = useState<CameraFlashMode>('off');
   const [initialPreferences, setInitialPreferences] = useState<StudioPreferences | null>(null);
   const [sessionHistory, setSessionHistory] = useState<readonly CurationSessionRecord[]>([]);
+  const [geminiKeyStatus, setGeminiKeyStatus] = useState<GeminiKeyStatus>(() =>
+    container.geminiKeyUseCase.getStatus(),
+  );
   const cameraRef = useRef<CameraView | null>(null);
 
   useEffect(() => {
@@ -44,17 +48,23 @@ export function CameraStudioContainer({
     void Promise.all([
       container.preferencesUseCase.loadPreferences(),
       container.sessionHistoryUseCase.loadHistory(),
-    ]).then(([prefs, history]) => {
+      container.geminiKeyUseCase.initialize(),
+    ]).then(([prefs, history, keyStatus]) => {
       if (mounted) {
         setInitialPreferences(prefs);
         setFlashMode(CameraFlashPolicy.sanitize(prefs.flashMode));
         setSessionHistory(history);
+        setGeminiKeyStatus(keyStatus);
       }
     });
     return () => {
       mounted = false;
     };
-  }, [container.preferencesUseCase, container.sessionHistoryUseCase]);
+  }, [
+    container.geminiKeyUseCase,
+    container.preferencesUseCase,
+    container.sessionHistoryUseCase,
+  ]);
 
   const handlePreferencesChange = useCallback(
     (prefs: StudioPreferences) => {
@@ -142,6 +152,19 @@ export function CameraStudioContainer({
     setSessionHistory([]);
   }, [container.sessionHistoryUseCase]);
 
+  const handleSaveGeminiKey = useCallback(
+    async (rawKey: string) => {
+      const updated = await container.geminiKeyUseCase.saveUserApiKey(rawKey);
+      setGeminiKeyStatus(updated);
+    },
+    [container.geminiKeyUseCase],
+  );
+
+  const handleClearGeminiKey = useCallback(async () => {
+    const updated = await container.geminiKeyUseCase.clearUserApiKey();
+    setGeminiKeyStatus(updated);
+  }, [container.geminiKeyUseCase]);
+
   const handleSoftLightChange = useCallback(
     (config: SoftLightConfig) => {
       void container.brightnessAdapter.syncWithConfig(config);
@@ -223,6 +246,9 @@ export function CameraStudioContainer({
       initialPreferences={initialPreferences}
       onPreferencesChange={handlePreferencesChange}
       sessionHistory={sessionHistory}
+      geminiKeyStatus={geminiKeyStatus}
+      onSaveGeminiKey={handleSaveGeminiKey}
+      onClearGeminiKey={handleClearGeminiKey}
       onRecordSession={handleRecordSession}
       onClearSessionHistory={handleClearHistory}
       onCapturePhotoRequest={captureSinglePhoto}

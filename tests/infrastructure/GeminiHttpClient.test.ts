@@ -50,4 +50,33 @@ describe('GeminiHttpClient', () => {
       expect.objectContaining({ method: 'POST' }),
     );
   });
+
+  it('constructs with empty key when resolveApiKey is provided and fails lazily only if key remains missing at request time', async () => {
+    let runtimeKey = '';
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }],
+      }),
+    });
+
+    const client = new GeminiHttpClient({
+      resolveApiKey: async () => runtimeKey,
+      fetchFn: fetchFn as unknown as typeof fetch,
+    });
+
+    await expect(client.generateJsonText([{ text: 'hello' }])).rejects.toMatchObject({
+      code: 'MISSING_GEMINI_API_KEY',
+    });
+
+    runtimeKey = 'runtime-updated-key-1234';
+    const response = await client.generateJsonText([{ text: 'hello' }]);
+
+    expect(response).toBe('{"ok":true}');
+    expect(fetchFn).toHaveBeenCalledWith(
+      expect.stringContaining('key=runtime-updated-key-1234'),
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
 });

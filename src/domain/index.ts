@@ -35,6 +35,7 @@ export type {
 export type { PhotoCuratorPort } from './ports/PhotoCuratorPort';
 export type { PhotoLibraryPort } from './ports/PhotoLibraryPort';
 export type { AnalyzeFrameInput, PoseCoachPort } from './ports/PoseCoachPort';
+export type { GeminiKeyStoragePort } from './ports/GeminiKeyStoragePort';
 export type { PreferencesPort } from './ports/PreferencesPort';
 export type { SessionHistoryPort } from './ports/SessionHistoryPort';
 export type { VoiceGuidancePort } from './ports/VoiceGuidancePort';
@@ -58,6 +59,12 @@ export {
   DEFAULT_FREE_CAMERA_TARGET_ZONE,
   FramingZonePolicy,
 } from './validation/FramingZonePolicy';
+export {
+  GeminiKeyPolicy,
+  type GeminiKeySource,
+  type GeminiKeyStatus,
+  MIN_GEMINI_API_KEY_LENGTH,
+} from './validation/GeminiKeyPolicy';
 export { CurationPolicy, MAX_POST_PICKS } from './validation/CurationPolicy';
 export { type BurstCurationMetrics, CurationStats } from './validation/CurationStats';
 export {

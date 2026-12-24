@@ -34,6 +34,7 @@ import {
   DEFAULT_SOFT_LIGHT_CONFIG,
   DEFAULT_STUDIO_PREFERENCES,
   FavoritePosesPolicy,
+  type GeminiKeyStatus,
   type HorizonSensorPort,
   type LastCapturedShot,
   LastShotReviewPolicy,
@@ -50,6 +51,7 @@ import {
 } from '@domain/index';
 import { BurstCurationSheet } from '@presentation/components/BurstCurationSheet';
 import { CompositionGridOverlay } from '@presentation/components/CompositionGridOverlay';
+import { GeminiKeyModal } from '@presentation/components/GeminiKeyModal';
 import { HorizonLevelIndicator } from '@presentation/components/HorizonLevelIndicator';
 import { LastShotReviewModal } from '@presentation/components/LastShotReviewModal';
 import { OpacityDialControl } from '@presentation/components/OpacityDialControl';
@@ -64,6 +66,7 @@ import {
   FlipIcon,
   GridMarkIcon,
   HeartIcon,
+  KeyIcon,
 } from '@presentation/components/StudioIcons';
 import { StudioOnboardingModal } from '@presentation/components/StudioOnboardingModal';
 import { useHorizonLevel } from '@presentation/hooks/useHorizonLevel';
@@ -79,6 +82,20 @@ const DEFAULT_COACH_POLL_INTERVAL_MS = 1200;
 const INTENSITY_STEP = 0.15;
 const BURST_COUNT_OPTIONS = [2, 4, 6, 8] as const;
 const CHROME_FADE_MS = 180;
+const DEFAULT_UNCONFIGURED_KEY_STATUS: GeminiKeyStatus = {
+  configured: false,
+  source: 'NONE',
+  maskedPreview: null,
+};
+
+function isMissingGeminiKeyError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { readonly code?: unknown }).code === 'MISSING_GEMINI_API_KEY'
+  );
+}
 
 export interface StudioScreenProps {
   readonly coachUseCase: CoachPoseSessionUseCase;
@@ -94,6 +111,9 @@ export interface StudioScreenProps {
   readonly initialPreferences?: StudioPreferences;
   readonly onPreferencesChange?: (preferences: StudioPreferences) => void;
   readonly sessionHistory?: readonly CurationSessionRecord[];
+  readonly geminiKeyStatus?: GeminiKeyStatus;
+  readonly onSaveGeminiKey?: (rawKey: string) => Promise<void>;
+  readonly onClearGeminiKey?: () => Promise<void>;
   readonly onRecordSession?: (results: readonly CuratedShotResult[]) => Promise<void>;
   readonly onClearSessionHistory?: () => Promise<void>;
   readonly coachPollIntervalMs?: number;
@@ -136,6 +156,9 @@ export function StudioScreen({
   initialPreferences = DEFAULT_STUDIO_PREFERENCES,
   onPreferencesChange,
   sessionHistory = [],
+  geminiKeyStatus = DEFAULT_UNCONFIGURED_KEY_STATUS,
+  onSaveGeminiKey,
+  onClearGeminiKey,
   onRecordSession,
   onClearSessionHistory,
   coachPollIntervalMs = DEFAULT_COACH_POLL_INTERVAL_MS,
@@ -186,6 +209,8 @@ export function StudioScreen({
   const [posePickerVisible, setPosePickerVisible] = useState(false);
   const [curationModalVisible, setCurationModalVisible] = useState(false);
   const [lastShotReviewVisible, setLastShotReviewVisible] = useState(false);
+  const [geminiKeyModalVisible, setGeminiKeyModalVisible] = useState(false);
+  const [geminiKeyPromptReason, setGeminiKeyPromptReason] = useState<string | null>(null);
 
   const [lastCapturedShot, setLastCapturedShot] = useState<LastCapturedShot | null>(null);
   const [isDiscardingLastShot, setIsDiscardingLastShot] = useState(false);
@@ -353,6 +378,18 @@ export function StudioScreen({
     [onSoftLightChange],
   );
 
+  const openGeminiKeyPrompt = useCallback(
+    (reason: string | null) => {
+      setControlsVisible((prev) =>
+        StudioChromeVisibilityPolicy.ensureVisibleOnAction(prev, { posePickerOpen: true }),
+      );
+      setGeminiKeyPromptReason(reason);
+      setGeminiKeyModalVisible(true);
+      onHapticCue?.('light');
+    },
+    [onHapticCue],
+  );
+
   const handleAnalyzeFrame = useCallback(async (): Promise<void> => {
     if (!onCaptureFrameRequest) {
       setCoachError('Conecta la cámara para analizar el encuadre.');
@@ -391,12 +428,19 @@ export function StudioScreen({
         }
       }
     } catch (error) {
-      setCoachError(error instanceof Error ? error.message : 'No se pudo analizar la toma.');
+      if (isMissingGeminiKeyError(error)) {
+        setLiveCoachActive(false);
+        openGeminiKeyPrompt(
+          'Configura tu clave de Google Gemini para recibir instrucciones de Coach IA en vivo.',
+        );
+      } else {
+        setCoachError(error instanceof Error ? error.message : 'No se pudo analizar la toma.');
+      }
     } finally {
       isAnalyzingRef.current = false;
       setIsAnalyzing(false);
     }
-  }, [activeGuide, coachUseCase, onCaptureFrameRequest, onHapticCue, voiceEnabled]);
+  }, [activeGuide, coachUseCase, onCaptureFrameRequest, onHapticCue, openGeminiKeyPrompt, voiceEnabled]);
 
   useEffect(() => {
     if (!liveCoachActive) {
@@ -481,8 +525,14 @@ export function StudioScreen({
         void onRecordSession(summary.results);
       }
     } catch (error) {
-      setCurationError(error instanceof Error ? error.message : 'No se pudo curar la ráfaga.');
-      setCurationModalVisible(true);
+      if (isMissingGeminiKeyError(error)) {
+        openGeminiKeyPrompt(
+          'Configura tu clave de Google Gemini para evaluar ráfagas Best Shots.',
+        );
+      } else {
+        setCurationError(error instanceof Error ? error.message : 'No se pudo curar la ráfaga.');
+        setCurationModalVisible(true);
+      }
     } finally {
       setIsCurating(false);
     }
@@ -719,7 +769,16 @@ export function StudioScreen({
         </Pressable>
 
         <Pressable
-          onPress={() => setLiveCoachActive((prev) => !prev)}
+          onPress={() => {
+            if (!liveCoachActive && onSaveGeminiKey && !geminiKeyStatus.configured) {
+              openGeminiKeyPrompt(
+                'Configura tu clave gratuita de Google Gemini para activar Coach IA en vivo.',
+              );
+              return;
+            }
+            setLiveCoachActive((prev) => !prev);
+            onHapticCue?.('light');
+          }}
           accessibilityRole="switch"
           accessibilityState={{ checked: liveCoachActive }}
           style={({ pressed }) => [
@@ -732,6 +791,32 @@ export function StudioScreen({
             Coach IA
           </Text>
         </Pressable>
+
+        {onSaveGeminiKey ? (
+          <Pressable
+            onPress={() => openGeminiKeyPrompt(null)}
+            accessibilityRole="button"
+            accessibilityLabel={
+              geminiKeyStatus.configured
+                ? 'Gestionar clave de Gemini configurada'
+                : 'Configurar clave de Gemini para IA'
+            }
+            style={({ pressed }) => [
+              styles.floatingChip,
+              styles.iconTextChip,
+              geminiKeyStatus.configured && styles.floatingChipActive,
+              pressed && styles.pressed,
+            ]}
+          >
+            <KeyIcon
+              size={14}
+              color={geminiKeyStatus.configured ? colors.accent : colors.textPrimary}
+            />
+            <Text style={[styles.chipText, geminiKeyStatus.configured && styles.chipTextActive]}>
+              Clave IA
+            </Text>
+          </Pressable>
+        ) : null}
 
         {liveCoachActive ? (
           <Pressable
@@ -1068,7 +1153,15 @@ export function StudioScreen({
 
           <View style={styles.sideSlotRight}>
             <Pressable
-              onPress={() => runWithCountdown(handleCurateBurst)}
+              onPress={() => {
+                if (onSaveGeminiKey && !geminiKeyStatus.configured) {
+                  openGeminiKeyPrompt(
+                    'Configura tu clave gratuita de Google Gemini para evaluar ráfagas Best Shots.',
+                  );
+                  return;
+                }
+                runWithCountdown(handleCurateBurst);
+              }}
               disabled={isCurating}
               accessibilityRole="button"
               accessibilityLabel={`Capturar ráfaga Best Shots de ${burstCount} fotos`}
@@ -1178,6 +1271,27 @@ export function StudioScreen({
         onDiscardShot={handleDiscardLastCapturedShot}
         onClose={() => setLastShotReviewVisible(false)}
       />
+
+      {onSaveGeminiKey && onClearGeminiKey ? (
+        <GeminiKeyModal
+          visible={geminiKeyModalVisible}
+          status={geminiKeyStatus}
+          promptReason={geminiKeyPromptReason}
+          onSaveKey={async (rawKey) => {
+            await onSaveGeminiKey(rawKey);
+            showTransientStatus('Clave de Gemini guardada.');
+          }}
+          onClearKey={async () => {
+            await onClearGeminiKey();
+            showTransientStatus('Clave de Gemini eliminada.');
+          }}
+          onHapticCue={onHapticCue}
+          onClose={() => {
+            setGeminiKeyModalVisible(false);
+            setGeminiKeyPromptReason(null);
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

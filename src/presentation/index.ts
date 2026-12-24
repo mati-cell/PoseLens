@@ -3,6 +3,7 @@ export {
   CompositionGridOverlay,
   type CompositionGridOverlayProps,
 } from './components/CompositionGridOverlay';
+export { GeminiKeyModal, type GeminiKeyModalProps } from './components/GeminiKeyModal';
 export {
   LastShotReviewModal,
   type LastShotReviewModalProps,

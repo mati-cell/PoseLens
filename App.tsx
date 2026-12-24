@@ -7,7 +7,7 @@ import { colors, spacing, typography } from '@presentation/theme/tokens';
 
 export default function App(): React.JSX.Element {
   // Dot notation is required by babel-preset-expo for static EXPO_PUBLIC_* env inlining.
-  const apiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? '';
+  const apiKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
   const model = process.env.EXPO_PUBLIC_GEMINI_MODEL;
 
   const containerResult = useMemo<{
@@ -15,12 +15,15 @@ export default function App(): React.JSX.Element {
     readonly error: string | null;
   }>(() => {
     try {
-      const options = model === undefined ? { geminiApiKey: apiKey } : { geminiApiKey: apiKey, geminiModel: model };
+      const options = {
+        ...(apiKey !== undefined ? { geminiApiKey: apiKey } : {}),
+        ...(model !== undefined ? { geminiModel: model } : {}),
+      };
       return { container: createPoseLensContainer(options), error: null };
     } catch (error) {
       return {
         container: null,
-        error: error instanceof Error ? error.message : 'Error de configuración inicial.',
+        error: error instanceof Error ? error.message : 'Error de inicialización.',
       };
     }
   }, [apiKey, model]);
@@ -29,9 +32,9 @@ export default function App(): React.JSX.Element {
     return (
       <SafeAreaView style={styles.errorScreen}>
         <StatusBar style="light" />
-        <Text style={styles.title}>Configuración incompleta</Text>
+        <Text style={styles.title}>No se pudo iniciar PoseLens</Text>
         <Text style={styles.description}>
-          Define EXPO_PUBLIC_GEMINI_API_KEY en tu archivo .env para iniciar PoseLens.
+          Ocurrió un error al preparar los módulos locales de la aplicación.
         </Text>
         {containerResult.error ? <Text style={styles.detail}>{containerResult.error}</Text> : null}
       </SafeAreaView>

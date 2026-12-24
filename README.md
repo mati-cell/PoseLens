@@ -13,7 +13,7 @@
 - **Hardware Rear Flash & Horizon Level Indicator**: Rear flash cycling (`Off` / `Auto` / `On`, automatic `off` fallback on front camera via `CameraFlashPolicy`) and a live `expo-sensors` roll horizon level (`HorizonLevelIndicator`, low-pass smoothing, single haptic cue within `±1.5°`, `AppState`-aware lifecycle).
 - **Direct Overlay Gestures (`Drag & Pinch` + `Reset`)**: Smooth one-finger pan and two-finger pinch scaling (`0.6×–1.8×`) with safe viewport clamping, mirror-invariant horizontal drag (`overlayMirrored`), double-tap reset, contextual `Reset` pill, previous/next category arrows, collapsible `subjectCue`/`photographerCue` chip, and persisted favorites (`favoritePoseIds`).
 - **Quick Last-Shot Review (`Pinch-to-Zoom`)**: Bottom-left floating thumbnail of the latest single shot opens `LastShotReviewModal` with pinch-to-zoom (`1×–4×`), bounded panning, double-tap `2.5×` toggle, Reduce Motion support, and two-step discard confirmation.
-- **On-Demand AI Coach, Soft Light & Best Shots**: Optional Google Gemini live framing coaching with `expo-speech` voice cues, Soft Light presets (`WARM`, `GOLDEN_HOUR`, `NEUTRAL`, `COOL`) synced via `expo-brightness`, and automated 2–10 photo burst curation (`POST` / `KEEP` / `DELETE`) with session history tracking.
+- **On-Demand AI Coach, Soft Light & Runtime API Key**: Optional Google Gemini live framing coaching (`expo-speech`) and automated 2–10 photo burst curation (`POST` / `KEEP` / `DELETE`), with an in-app **`Clave IA`** settings modal (`GeminiKeyModal`) so PoseLens always launches straight into the camera and users can paste their own Gemini API key locally at any time, paired with Soft Light presets (`WARM`, `GOLDEN_HOUR`, `NEUTRAL`, `COOL`) synced via `expo-brightness`.
 
 ---
 
@@ -23,10 +23,10 @@ PoseLens is structured around **Clean Architecture** and **Ports & Adapters**, e
 
 ```mermaid
 flowchart TD
-    P["Presentation Layer<br/>(StudioScreen, CameraStudioContainer, PoseOverlayCanvas, OpacityDialControl, CompositionGridOverlay, HorizonLevelIndicator, LastShotReviewModal, PosePickerModal, BurstCurationSheet)"]
-    A["Application Layer<br/>(ManageStudioPreferencesUseCase, CoachPoseSessionUseCase, CurateBurstUseCase, AdjustSoftLightUseCase, ManageCuratedShotUseCase, ManageSessionHistoryUseCase)"]
-    D["Domain Layer<br/>(PoseGuideCatalog, StudioPreferences, OverlayOpacityDialPolicy, OverlayTransformPolicy, StudioChromeVisibilityPolicy, HorizonLevelPolicy, CameraFlashPolicy, LastShotReviewPolicy, LastShotZoomPolicy, BurstValidator, CurationPolicy)"]
-    I["Infrastructure Layer<br/>(Gemini Adapters, ExpoPreferencesAdapter, ExpoAccelerometerAdapter, ExpoHapticsAdapter, ExpoImageNormalizerAdapter, ExpoSpeech, ExpoBrightness, MediaLibrary)"]
+    P["Presentation Layer<br/>(StudioScreen, CameraStudioContainer, PoseOverlayCanvas, OpacityDialControl, CompositionGridOverlay, HorizonLevelIndicator, GeminiKeyModal, LastShotReviewModal, PosePickerModal, BurstCurationSheet)"]
+    A["Application Layer<br/>(ManageStudioPreferencesUseCase, ManageGeminiKeyUseCase, CoachPoseSessionUseCase, CurateBurstUseCase, AdjustSoftLightUseCase, ManageCuratedShotUseCase, ManageSessionHistoryUseCase)"]
+    D["Domain Layer<br/>(PoseGuideCatalog, StudioPreferences, GeminiKeyPolicy, OverlayOpacityDialPolicy, OverlayTransformPolicy, StudioChromeVisibilityPolicy, HorizonLevelPolicy, CameraFlashPolicy, LastShotReviewPolicy, LastShotZoomPolicy, BurstValidator, CurationPolicy)"]
+    I["Infrastructure Layer<br/>(Gemini Adapters, ExpoPreferencesAdapter, ExpoGeminiKeyStorageAdapter, ExpoAccelerometerAdapter, ExpoHapticsAdapter, ExpoImageNormalizerAdapter, ExpoSpeech, ExpoBrightness, MediaLibrary)"]
 
     P --> A
     A --> D
@@ -37,10 +37,10 @@ flowchart TD
 
 | Layer | Directory | Responsibility |
 | :--- | :--- | :--- |
-| **Domain** | `src/domain/` | Pure entities (`PoseGuide`, `PoseGuideCatalog`, `StudioPreferences`, `CoachingFeedback`, `ShotCandidate`, `SoftLightConfig`), deterministic validation policies (`OverlayOpacityDialPolicy`, `OverlayTransformPolicy`, `OverlayDisplayPolicy`, `StudioChromeVisibilityPolicy`, `HorizonLevelPolicy`, `CameraFlashPolicy`, `LastShotReviewPolicy`, `LastShotZoomPolicy`, `FavoritePosesPolicy`, `PoseNavigationPolicy`, `CameraZoomPolicy`, `BurstValidator`, `CurationPolicy`, `SoftLightPolicy`, `ImagePayloadPolicy`), and service ports. Zero external framework dependencies. |
-| **Application** | `src/application/` | Use cases coordinating domain policies and ports (`ManageStudioPreferencesUseCase`, `CoachPoseSessionUseCase`, `CurateBurstUseCase`, `AdjustSoftLightUseCase`, `ManageCuratedShotUseCase`, `ManageSessionHistoryUseCase`). |
+| **Domain** | `src/domain/` | Pure entities (`PoseGuide`, `PoseGuideCatalog`, `StudioPreferences`, `CoachingFeedback`, `ShotCandidate`, `SoftLightConfig`), deterministic validation policies (`GeminiKeyPolicy`, `OverlayOpacityDialPolicy`, `OverlayTransformPolicy`, `OverlayDisplayPolicy`, `StudioChromeVisibilityPolicy`, `HorizonLevelPolicy`, `CameraFlashPolicy`, `LastShotReviewPolicy`, `LastShotZoomPolicy`, `FavoritePosesPolicy`, `PoseNavigationPolicy`, `CameraZoomPolicy`, `BurstValidator`, `CurationPolicy`, `SoftLightPolicy`, `ImagePayloadPolicy`), and service ports. Zero external framework dependencies. |
+| **Application** | `src/application/` | Use cases coordinating domain policies and ports (`ManageStudioPreferencesUseCase`, `ManageGeminiKeyUseCase`, `CoachPoseSessionUseCase`, `CurateBurstUseCase`, `AdjustSoftLightUseCase`, `ManageCuratedShotUseCase`, `ManageSessionHistoryUseCase`). |
 | **Infrastructure** | `src/infrastructure/` | Concrete adapters for Google Gemini (`GeminiHttpClient`, `GeminiPoseCoachAdapter`, `GeminiPhotoCuratorAdapter`, `GeminiResponseParser`), `expo-sensors`, `expo-file-system`, `expo-media-library`, `expo-image-manipulator`, `expo-brightness`, `expo-speech`, and `expo-haptics`. |
-| **Presentation** | `src/presentation/` | Design tokens, SVG icons (`StudioIcons`), camera container (`CameraStudioContainer`), iOS-inspired `StudioScreen`, tactile `PoseOverlayCanvas`, `OpacityDialControl`, `CompositionGridOverlay`, `HorizonLevelIndicator`, `LastShotReviewModal`, `PosePickerModal`, `SoftLightOverlay`, `SessionHistoryModal`, and `BurstCurationSheet`. |
+| **Presentation** | `src/presentation/` | Design tokens, SVG icons (`StudioIcons`), camera container (`CameraStudioContainer`), iOS-inspired `StudioScreen`, tactile `PoseOverlayCanvas`, `OpacityDialControl`, `CompositionGridOverlay`, `HorizonLevelIndicator`, `GeminiKeyModal`, `LastShotReviewModal`, `PosePickerModal`, `SoftLightOverlay`, `SessionHistoryModal`, and `BurstCurationSheet`. |
 
 ---
 
@@ -48,7 +48,7 @@ flowchart TD
 
 - **Framework**: React Native + Expo (SDK 54) + TypeScript (`strict` & `exactOptionalPropertyTypes` enabled)
 - **Native Modules**: `expo-camera`, `expo-sensors`, `expo-haptics`, `expo-speech`, `expo-image-manipulator`, `expo-brightness`, `expo-file-system`, `expo-media-library`, `react-native-svg`
-- **Testing & Quality**: Vitest (**45 test files / 150 unit, integration & architecture boundary tests**), ESLint, TypeScript checks, Android bundle export verification
+- **Testing & Quality**: Vitest (**48 test files / 161 unit, integration & architecture boundary tests**), ESLint, TypeScript checks, Android bundle export verification
 - **AI & Curation**: Google Gemini API (multimodal frame analysis & structured JSON burst curation)
 - **Architecture**: Clean Architecture, SOLID principles, Selective TDD (Red → Green → Refactor)
 
@@ -89,7 +89,7 @@ PoseLens/
 
 - Node.js `>= 20`
 - npm `>= 10`
-- A Google Gemini API key (required for optional Live AI Coach & Best Shots curation)
+- A Google Gemini API key (optional — required only for Live AI Coach & Best Shots curation; configurable directly inside the app on mobile or via `.env` during development)
 
 ### Local Setup
 

@@ -8,18 +8,18 @@ const EXPECTED_CATEGORY_COUNTS: Record<PoseCategory, number> = {
   LEANING: 5,
   SEATED: 7,
   WALKING: 4,
-  MIRROR: 5,
+  MIRROR: 6,
   SELFIE: 5,
   PORTRAIT: 5,
 };
 
 describe('PoseGuideCatalog', () => {
-  it('contains 42 unique male pose guides across 8 categories with subjectCue and photographerCue', () => {
+  it('contains 43 unique male pose guides across 8 categories with subjectCue and photographerCue', () => {
     const all = PoseGuideCatalog.getAll();
     const ids = new Set(all.map((guide) => guide.id));
 
-    expect(all).toHaveLength(42);
-    expect(ids.size).toBe(42);
+    expect(all).toHaveLength(43);
+    expect(ids.size).toBe(43);
 
     for (const guide of all) {
       expect(guide.title.trim().length).toBeGreaterThan(0);
@@ -43,6 +43,7 @@ describe('PoseGuideCatalog', () => {
     expect(PoseGuideCatalog.findById('standing_cuff_adjust')?.category).toBe('THREE_QUARTER');
     expect(PoseGuideCatalog.findById('stand_no_face')?.category).toBe('THREE_QUARTER');
     expect(PoseGuideCatalog.findById('stand_kick')?.category).toBe('STANDING');
+    expect(PoseGuideCatalog.findById('mirror_back_stance')?.category).toBe('MIRROR');
     expect(PoseGuideCatalog.findById('selfie_hand_chin')?.category).toBe('SELFIE');
     expect(PoseGuideCatalog.findById('selfie_sunglasses')?.category).toBe('SELFIE');
     expect(PoseGuideCatalog.findById('mirror_classic_chest')?.category).toBe('MIRROR');

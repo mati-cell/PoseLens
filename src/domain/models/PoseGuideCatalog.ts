@@ -281,7 +281,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1.5, angleHint: 'Recto' },
   },
 
-  // E. MIRROR (5)
+  // E. MIRROR (6)
   {
     id: 'mirror_classic_chest',
     title: 'Espejo clásico',
@@ -331,6 +331,16 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     subjectCue: 'En cuclillas en ángulo de 45° frente al espejo, celular al pecho y mano libre apoyada en la rodilla.',
     photographerCue: 'Encuadrar de cuerpo completo mostrando zapatillas y silueta sin cortar arriba.',
     shotPlan: { cameraHeight: 'LOW', recommendedZoom: 1, angleHint: 'Recto' },
+  },
+  {
+    id: 'mirror_back_stance',
+    title: 'Espejo de espaldas',
+    category: 'MIRROR',
+    subjectGender: 'MALE',
+    overlayKey: 'mirror_back_stance',
+    subjectCue: 'Tres cuartos de espaldas al espejo, girando la cabeza sobre el hombro con el celular en mano.',
+    photographerCue: 'Encuadrar el reflejo desde la altura del pecho dejando aire arriba y visibilidad del outfit.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1, angleHint: 'Recto' },
   },
 
   // F. SELFIE (5)

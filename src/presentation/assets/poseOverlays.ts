@@ -5,6 +5,7 @@ import leaningCarOrPost from '../../../assets/poses/leaning_car_or_post.png';
 import leaningRailingBack from '../../../assets/poses/leaning_railing_back.png';
 import leaningRailingFront from '../../../assets/poses/leaning_railing_front.png';
 import leaningWallShoulder from '../../../assets/poses/leaning_wall_shoulder.png';
+import mirrorBackStance from '../../../assets/poses/mirror_back_stance.png';
 import mirrorClassicChest from '../../../assets/poses/mirror_classic_chest.png';
 import mirrorFaceHidden from '../../../assets/poses/mirror_face_hidden.png';
 import mirrorHipCasual from '../../../assets/poses/mirror_hip_casual.png';
@@ -76,6 +77,7 @@ export const POSE_OVERLAY_ASSETS: Record<PoseOverlayKey, ImageSourcePropType> = 
   mirror_hip_casual: mirrorHipCasual,
   mirror_face_hidden: mirrorFaceHidden,
   mirror_side_crouch: mirrorSideCrouch,
+  mirror_back_stance: mirrorBackStance,
   selfie_high_three_quarter: selfieHighThreeQuarter,
   selfie_eye_level_calm: selfieEyeLevelCalm,
   selfie_hand_chin: selfieHandChin,

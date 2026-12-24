@@ -45,6 +45,7 @@ export const POSE_GUIDE_IDS = [
   'mirror_hip_casual',
   'mirror_face_hidden',
   'mirror_side_crouch',
+  'mirror_back_stance',
   'selfie_high_three_quarter',
   'selfie_eye_level_calm',
   'selfie_hand_chin',

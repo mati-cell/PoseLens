@@ -26,7 +26,6 @@ import {
   CameraFlashPolicy,
   type CameraZoomPreset,
   type CaptureTimerSeconds,
-  CaptureTimerPolicy,
   type CoachingFeedback,
   type CuratedShotResult,
   type CurationSessionRecord,
@@ -36,6 +35,11 @@ import {
   FavoritePosesPolicy,
   type GeminiKeyStatus,
   type HorizonSensorPort,
+  type IntervalCountdownPhase,
+  type IntervalGapSeconds,
+  type IntervalometerConfig,
+  IntervalometerPolicy,
+  type IntervalShotCount,
   type LastCapturedShot,
   LastShotReviewPolicy,
   OverlayDisplayPolicy,
@@ -69,6 +73,7 @@ import {
 import { StudioOnboardingModal } from '@presentation/components/StudioOnboardingModal';
 import { StudioToolsModal } from '@presentation/components/StudioToolsModal';
 import { StudioTopHudBar } from '@presentation/components/StudioTopHudBar';
+import { TimerSettingsModal } from '@presentation/components/TimerSettingsModal';
 import { useHorizonLevel } from '@presentation/hooks/useHorizonLevel';
 import {
   colors,
@@ -87,6 +92,13 @@ const DEFAULT_UNCONFIGURED_KEY_STATUS: GeminiKeyStatus = {
   source: 'NONE',
   maskedPreview: null,
 };
+
+interface CountdownDisplayState {
+  readonly remainingSeconds: number;
+  readonly shotNumber: number;
+  readonly totalShots: number;
+  readonly phase: IntervalCountdownPhase;
+}
 
 function isMissingGeminiKeyError(error: unknown): boolean {
   return (
@@ -196,6 +208,12 @@ export function StudioScreen({
   const [timerSeconds, setTimerSeconds] = useState<CaptureTimerSeconds>(
     initialPreferences.timerSeconds,
   );
+  const [intervalShotCount, setIntervalShotCount] = useState<IntervalShotCount>(() =>
+    IntervalometerPolicy.sanitizeShotCount(initialPreferences.intervalShotCount),
+  );
+  const [intervalSeconds, setIntervalSeconds] = useState<IntervalGapSeconds>(() =>
+    IntervalometerPolicy.sanitizeIntervalSeconds(initialPreferences.intervalSeconds),
+  );
   const [liveCoachActive, setLiveCoachActive] = useState(false);
   const [burstCount, setBurstCount] = useState<number>(initialPreferences.burstCount);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState<boolean>(
@@ -208,6 +226,7 @@ export function StudioScreen({
   const [historyVisible, setHistoryVisible] = useState(false);
   const [posePickerVisible, setPosePickerVisible] = useState(false);
   const [toolsVisible, setToolsVisible] = useState(false);
+  const [timerSettingsVisible, setTimerSettingsVisible] = useState(false);
   const [curationModalVisible, setCurationModalVisible] = useState(false);
   const [lastShotReviewVisible, setLastShotReviewVisible] = useState(false);
   const [geminiKeyModalVisible, setGeminiKeyModalVisible] = useState(false);
@@ -216,8 +235,10 @@ export function StudioScreen({
   const [lastCapturedShot, setLastCapturedShot] = useState<LastCapturedShot | null>(null);
   const [isDiscardingLastShot, setIsDiscardingLastShot] = useState(false);
 
-  const [countdownRemaining, setCountdownRemaining] = useState<number | null>(null);
-  const countdownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [countdownDisplay, setCountdownDisplay] = useState<CountdownDisplayState | null>(null);
+  const sequenceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const waitResolverRef = useRef<((completed: boolean) => void) | null>(null);
+  const sequenceCancelledRef = useRef(false);
 
   const [shutterFlashVisible, setShutterFlashVisible] = useState(false);
   const [statusToast, setStatusToast] = useState<string | null>(null);
@@ -267,11 +288,22 @@ export function StudioScreen({
     setTimeout(() => setStatusToast((prev) => (prev === message ? null : prev)), 2400);
   }, []);
 
+  const intervalConfig = useMemo<IntervalometerConfig>(
+    () => ({
+      leadInSeconds: timerSeconds,
+      shotCount: intervalShotCount,
+      intervalSeconds,
+    }),
+    [intervalSeconds, intervalShotCount, timerSeconds],
+  );
+
   useEffect(() => {
     onPreferencesChange?.({
       voiceEnabled,
       showCompositionGrid,
       timerSeconds,
+      intervalShotCount,
+      intervalSeconds,
       burstCount,
       hasCompletedOnboarding,
       subjectGender: initialPreferences.subjectGender,
@@ -288,6 +320,8 @@ export function StudioScreen({
     flashMode,
     hasCompletedOnboarding,
     initialPreferences.subjectGender,
+    intervalSeconds,
+    intervalShotCount,
     onPreferencesChange,
     overlayMirrored,
     overlayOpacity,
@@ -297,11 +331,17 @@ export function StudioScreen({
   ]);
 
   const cancelCountdown = useCallback(() => {
-    if (countdownTimerRef.current !== null) {
-      clearInterval(countdownTimerRef.current);
-      countdownTimerRef.current = null;
+    sequenceCancelledRef.current = true;
+    if (sequenceTimeoutRef.current !== null) {
+      clearTimeout(sequenceTimeoutRef.current);
+      sequenceTimeoutRef.current = null;
     }
-    setCountdownRemaining(null);
+    if (waitResolverRef.current) {
+      const resolve = waitResolverRef.current;
+      waitResolverRef.current = null;
+      resolve(false);
+    }
+    setCountdownDisplay(null);
   }, []);
 
   useEffect(() => () => cancelCountdown(), [cancelCountdown]);
@@ -309,8 +349,8 @@ export function StudioScreen({
   const effectiveControlsVisible = StudioChromeVisibilityPolicy.resolveEffectiveVisibility(
     controlsVisible,
     {
-      posePickerOpen: posePickerVisible || toolsVisible,
-      countdownActive: countdownRemaining !== null,
+      posePickerOpen: posePickerVisible || toolsVisible || timerSettingsVisible,
+      countdownActive: countdownDisplay !== null,
       isCapturing: isCapturingPhoto || isCurating,
     },
   );
@@ -348,32 +388,95 @@ export function StudioScreen({
     onHapticCue?.('light');
   }, [onHapticCue]);
 
-  const runWithCountdown = useCallback(
-    (action: () => Promise<void>) => {
-      if (timerSeconds === 0) {
-        void action();
-        return;
+  const handleOpenTimerSettings = useCallback(() => {
+    setControlsVisible((prev) =>
+      StudioChromeVisibilityPolicy.ensureVisibleOnAction(prev, { posePickerOpen: true }),
+    );
+    setTimerSettingsVisible(true);
+    onHapticCue?.('light');
+  }, [onHapticCue]);
+
+  const handleIntervalConfigChange = useCallback(
+    (next: IntervalometerConfig) => {
+      setTimerSeconds(next.leadInSeconds);
+      setIntervalShotCount(next.shotCount);
+      setIntervalSeconds(next.intervalSeconds);
+      onHapticCue?.('light');
+    },
+    [onHapticCue],
+  );
+
+  const waitCountdownSeconds = useCallback(
+    (
+      seconds: number,
+      shotNumber: number,
+      totalShots: number,
+      phase: IntervalCountdownPhase,
+    ): Promise<boolean> => {
+      if (seconds <= 0) {
+        return Promise.resolve(true);
       }
 
       setControlsVisible((prev) =>
         StudioChromeVisibilityPolicy.ensureVisibleOnAction(prev, { countdownActive: true }),
       );
-      cancelCountdown();
-      let remaining: number = timerSeconds;
-      setCountdownRemaining(remaining);
-      onHapticCue?.('light');
 
-      countdownTimerRef.current = setInterval(() => {
-        remaining -= 1;
-        if (remaining <= 0) {
-          cancelCountdown();
-          void action();
-          return;
-        }
-        setCountdownRemaining(remaining);
-      }, 1000);
+      return new Promise<boolean>((resolve) => {
+        waitResolverRef.current = resolve;
+        let remaining = seconds;
+        setCountdownDisplay({
+          remainingSeconds: remaining,
+          shotNumber,
+          totalShots,
+          phase,
+        });
+        onHapticCue?.('light');
+
+        const scheduleNextTick = (): void => {
+          sequenceTimeoutRef.current = setTimeout(() => {
+            if (sequenceCancelledRef.current) {
+              return;
+            }
+            remaining -= 1;
+            if (remaining <= 0) {
+              sequenceTimeoutRef.current = null;
+              const pendingResolve = waitResolverRef.current;
+              waitResolverRef.current = null;
+              pendingResolve?.(true);
+              return;
+            }
+            setCountdownDisplay({
+              remainingSeconds: remaining,
+              shotNumber,
+              totalShots,
+              phase,
+            });
+            scheduleNextTick();
+          }, 1000);
+        };
+
+        scheduleNextTick();
+      });
     },
-    [cancelCountdown, onHapticCue, timerSeconds],
+    [onHapticCue],
+  );
+
+  const runBurstWithLeadIn = useCallback(
+    async (action: () => Promise<void>): Promise<void> => {
+      if (timerSeconds === 0) {
+        await action();
+        return;
+      }
+
+      cancelCountdown();
+      sequenceCancelledRef.current = false;
+      const proceeded = await waitCountdownSeconds(timerSeconds, 1, 1, 'LEAD_IN');
+      setCountdownDisplay(null);
+      if (proceeded && !sequenceCancelledRef.current) {
+        await action();
+      }
+    },
+    [cancelCountdown, timerSeconds, waitCountdownSeconds],
   );
 
   const updateSoftLight = useCallback(
@@ -478,16 +581,11 @@ export function StudioScreen({
     return () => clearInterval(timer);
   }, [coachPollIntervalMs, handleAnalyzeFrame, liveCoachActive]);
 
-  const handleSinglePhoto = async (): Promise<void> => {
-    setControlsVisible((prev) =>
-      StudioChromeVisibilityPolicy.ensureVisibleOnAction(prev, { isCapturing: true }),
-    );
+  const captureSingleShotAttempt = async (): Promise<boolean> => {
     if (!onCapturePhotoRequest) {
-      showTransientStatus('Cámara lista (sin controlador de guardado).');
-      return;
+      return false;
     }
 
-    setIsCapturingPhoto(true);
     try {
       triggerShutterFlash();
       onHapticCue?.('light');
@@ -502,12 +600,93 @@ export function StudioScreen({
         setLastCapturedShot(recordedShot);
       }
       onHapticCue?.('success');
-      showTransientStatus('Foto guardada en galería.');
+      return true;
     } catch (error) {
       showTransientStatus(
         error instanceof Error ? error.message : 'No se pudo guardar la foto.',
       );
+      return false;
+    }
+  };
+
+  const handlePhotoCapturePress = async (): Promise<void> => {
+    if (isCapturingPhoto || isCurating || countdownDisplay !== null) {
+      return;
+    }
+
+    setControlsVisible((prev) =>
+      StudioChromeVisibilityPolicy.ensureVisibleOnAction(prev, { isCapturing: true }),
+    );
+
+    if (!onCapturePhotoRequest) {
+      showTransientStatus('Cámara lista (sin controlador de guardado).');
+      return;
+    }
+
+    if (intervalConfig.leadInSeconds === 0 && intervalConfig.shotCount === 1) {
+      setIsCapturingPhoto(true);
+      try {
+        const saved = await captureSingleShotAttempt();
+        if (saved) {
+          showTransientStatus('Foto guardada en galería.');
+        }
+      } finally {
+        setIsCapturingPhoto(false);
+      }
+      return;
+    }
+
+    cancelCountdown();
+    sequenceCancelledRef.current = false;
+    let capturedCount = 0;
+
+    try {
+      for (let shot = 1; shot <= intervalConfig.shotCount; shot += 1) {
+        if (sequenceCancelledRef.current) {
+          break;
+        }
+
+        const waitSeconds = IntervalometerPolicy.getWaitSecondsForShot(intervalConfig, shot);
+        const phase: IntervalCountdownPhase = shot === 1 ? 'LEAD_IN' : 'BETWEEN_SHOTS';
+        if (waitSeconds > 0) {
+          const proceeded = await waitCountdownSeconds(
+            waitSeconds,
+            shot,
+            intervalConfig.shotCount,
+            phase,
+          );
+          if (!proceeded || sequenceCancelledRef.current) {
+            break;
+          }
+        }
+
+        setCountdownDisplay({
+          remainingSeconds: 0,
+          shotNumber: shot,
+          totalShots: intervalConfig.shotCount,
+          phase: 'CAPTURING',
+        });
+        setIsCapturingPhoto(true);
+        const saved = await captureSingleShotAttempt();
+        setIsCapturingPhoto(false);
+
+        if (!saved || sequenceCancelledRef.current) {
+          break;
+        }
+        capturedCount += 1;
+      }
+
+      if (!sequenceCancelledRef.current && capturedCount > 0) {
+        const message =
+          intervalConfig.shotCount === 1
+            ? 'Foto guardada en galería.'
+            : capturedCount === 1
+              ? '1 foto guardada.'
+              : `${capturedCount} fotos guardadas.`;
+        showTransientStatus(message);
+      }
     } finally {
+      setCountdownDisplay(null);
       setIsCapturingPhoto(false);
     }
   };
@@ -728,15 +907,13 @@ export function StudioScreen({
       <StudioTopHudBar
         visible={effectiveControlsVisible}
         opacity={chromeOpacity}
-        timerSeconds={timerSeconds}
+        timerConfig={intervalConfig}
         showCompositionGrid={showCompositionGrid}
         softLightEnabled={softLight.enabled}
         liveCoachActive={liveCoachActive}
         toolsOpen={toolsVisible}
-        onCycleTimer={() => {
-          setTimerSeconds((prev) => CaptureTimerPolicy.nextOption(prev));
-          onHapticCue?.('light');
-        }}
+        timerSettingsOpen={timerSettingsVisible}
+        onOpenTimerSettings={handleOpenTimerSettings}
         onToggleGrid={() => {
           setShowCompositionGrid((prev) => !prev);
           onHapticCue?.('light');
@@ -863,25 +1040,47 @@ export function StudioScreen({
 
         <SoftLightOverlay config={softLight} />
 
+        {countdownDisplay !== null ? (
+          <Pressable
+            onPress={cancelCountdown}
+            accessibilityRole="button"
+            accessibilityLabel="Cancelar temporizador"
+            accessibilityLiveRegion="assertive"
+            style={[
+              styles.countdownOverlay,
+              countdownDisplay.phase === 'CAPTURING' && styles.countdownOverlayCapturing,
+            ]}
+          >
+            {countdownDisplay.totalShots > 1 ? (
+              <View style={styles.countdownShotBadge}>
+                <Text style={styles.countdownShotBadgeText}>
+                  Foto {countdownDisplay.shotNumber}/{countdownDisplay.totalShots}
+                </Text>
+              </View>
+            ) : null}
+
+            {countdownDisplay.phase === 'CAPTURING' ? (
+              <Text style={styles.countdownCapturingText}>Capturando…</Text>
+            ) : (
+              <Text style={styles.countdownNumber}>{countdownDisplay.remainingSeconds}</Text>
+            )}
+
+            <Text style={styles.countdownHint}>
+              {IntervalometerPolicy.formatCountdownSubtitle(
+                countdownDisplay.shotNumber,
+                countdownDisplay.totalShots,
+                countdownDisplay.phase,
+              )}
+            </Text>
+          </Pressable>
+        ) : null}
+
         {shutterFlashVisible ? <View pointerEvents="none" style={styles.shutterFlash} /> : null}
 
         {statusToast ? (
           <View style={styles.statusToast}>
             <Text style={styles.statusToastText}>{statusToast}</Text>
           </View>
-        ) : null}
-
-        {countdownRemaining !== null ? (
-          <Pressable
-            onPress={cancelCountdown}
-            accessibilityRole="button"
-            accessibilityLabel="Cancelar temporizador"
-            accessibilityLiveRegion="assertive"
-            style={styles.countdownOverlay}
-          >
-            <Text style={styles.countdownNumber}>{countdownRemaining}</Text>
-            <Text style={styles.countdownHint}>Toca para cancelar</Text>
-          </Pressable>
         ) : null}
       </View>
 
@@ -1027,15 +1226,16 @@ export function StudioScreen({
           </View>
 
           <Pressable
-            onPress={() => runWithCountdown(handleSinglePhoto)}
+            onPress={() => void handlePhotoCapturePress()}
             onPressIn={handleShutterPressIn}
             onPressOut={handleShutterPressOut}
-            disabled={isCapturingPhoto || isCurating}
+            disabled={isCapturingPhoto || isCurating || countdownDisplay !== null}
             accessibilityRole="button"
             accessibilityLabel="Tomar foto"
             style={[
               styles.shutterRing,
-              (isCapturingPhoto || isCurating) && styles.shutterButtonBusy,
+              (isCapturingPhoto || isCurating || countdownDisplay !== null) &&
+                styles.shutterButtonBusy,
             ]}
           >
             <Animated.View
@@ -1055,7 +1255,7 @@ export function StudioScreen({
                   );
                   return;
                 }
-                runWithCountdown(handleCurateBurst);
+                void runBurstWithLeadIn(handleCurateBurst);
               }}
               disabled={isCurating}
               accessibilityRole="button"
@@ -1138,6 +1338,19 @@ export function StudioScreen({
           </View>
         </View>
       </Modal>
+
+      <TimerSettingsModal
+        visible={timerSettingsVisible}
+        config={intervalConfig}
+        onChangeConfig={handleIntervalConfigChange}
+        onReset={() => {
+          setTimerSeconds(0);
+          setIntervalShotCount(1);
+          setIntervalSeconds(3);
+          onHapticCue?.('light');
+        }}
+        onClose={() => setTimerSettingsVisible(false)}
+      />
 
       <StudioToolsModal
         visible={toolsVisible}
@@ -1380,12 +1593,32 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.xs,
   },
+  countdownOverlayCapturing: {
+    backgroundColor: 'rgba(8, 9, 12, 0.28)',
+  },
   countdownNumber: {
     fontSize: 64,
     lineHeight: 72,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
     color: colors.accent,
+  },
+  countdownShotBadge: {
+    backgroundColor: colors.floatingPillStrongBg,
+    borderWidth: 1,
+    borderColor: colors.floatingPillActiveBorder,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  countdownShotBadgeText: {
+    ...typography.monoMetric,
+    color: colors.accent,
+  },
+  countdownCapturingText: {
+    ...typography.title,
+    fontSize: 24,
+    color: colors.textPrimary,
   },
   countdownHint: {
     ...typography.caption,

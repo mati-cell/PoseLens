@@ -1,6 +1,9 @@
 import React from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import type { CaptureTimerSeconds } from '@domain/index';
+import {
+  type IntervalometerConfig,
+  IntervalometerPolicy,
+} from '@domain/index';
 import {
   GridMarkIcon,
   SlidersIcon,
@@ -19,12 +22,13 @@ import {
 export interface StudioTopHudBarProps {
   readonly visible: boolean;
   readonly opacity: Animated.Value;
-  readonly timerSeconds: CaptureTimerSeconds;
+  readonly timerConfig: IntervalometerConfig;
   readonly showCompositionGrid: boolean;
   readonly softLightEnabled: boolean;
   readonly liveCoachActive: boolean;
   readonly toolsOpen: boolean;
-  readonly onCycleTimer: () => void;
+  readonly timerSettingsOpen: boolean;
+  readonly onOpenTimerSettings: () => void;
   readonly onToggleGrid: () => void;
   readonly onToggleSoftLight: () => void;
   readonly onToggleLiveCoach: () => void;
@@ -34,18 +38,20 @@ export interface StudioTopHudBarProps {
 export function StudioTopHudBar({
   visible,
   opacity,
-  timerSeconds,
+  timerConfig,
   showCompositionGrid,
   softLightEnabled,
   liveCoachActive,
   toolsOpen,
-  onCycleTimer,
+  timerSettingsOpen,
+  onOpenTimerSettings,
   onToggleGrid,
   onToggleSoftLight,
   onToggleLiveCoach,
   onOpenTools,
 }: StudioTopHudBarProps): React.JSX.Element {
-  const timerArmed = timerSeconds > 0;
+  const timerBadge = IntervalometerPolicy.formatTopBadgeLabel(timerConfig);
+  const timerArmed = timerBadge !== null;
 
   return (
     <Animated.View
@@ -58,22 +64,26 @@ export function StudioTopHudBar({
 
       <View style={styles.capsule}>
         <Pressable
-          onPress={onCycleTimer}
+          onPress={onOpenTimerSettings}
           accessibilityRole="button"
+          accessibilityState={{ expanded: timerSettingsOpen }}
           accessibilityLabel={
             timerArmed
-              ? `Temporizador ${timerSeconds} segundos, toca para cambiar`
-              : 'Activar temporizador de disparo'
+              ? `Configurar temporizador e intervalómetro (${IntervalometerPolicy.formatConfigSummary(timerConfig)})`
+              : 'Configurar temporizador e intervalómetro'
           }
           style={({ pressed }) => [
             styles.capsuleItem,
-            timerArmed && styles.capsuleItemWide,
-            timerArmed && styles.capsuleItemActive,
+            timerBadge !== null && styles.capsuleItemWide,
+            (timerArmed || timerSettingsOpen) && styles.capsuleItemActive,
             pressed && styles.pressed,
           ]}
         >
-          <TimerIcon size={17} color={timerArmed ? colors.accent : colors.textPrimary} />
-          {timerArmed ? <Text style={styles.timerValue}>{timerSeconds}s</Text> : null}
+          <TimerIcon
+            size={17}
+            color={timerArmed || timerSettingsOpen ? colors.accent : colors.textPrimary}
+          />
+          {timerBadge ? <Text style={styles.timerValue}>{timerBadge}</Text> : null}
         </Pressable>
 
         <Pressable

@@ -142,6 +142,11 @@ export {
   type PoseNavigationDirection,
   PoseNavigationPolicy,
 } from './validation/PoseNavigationPolicy';
+export {
+  type PosePickerFilterTab,
+  PoseSearchPolicy,
+  QUICK_SEARCH_SUGGESTIONS,
+} from './validation/PoseSearchPolicy';
 export { MAX_SESSION_HISTORY, SessionHistoryPolicy } from './validation/SessionHistoryPolicy';
 export { type ShotComparisonPair, ShotComparisonPolicy } from './validation/ShotComparisonPolicy';
 export {

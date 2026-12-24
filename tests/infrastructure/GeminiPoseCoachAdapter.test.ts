@@ -67,4 +67,48 @@ describe('GeminiPoseCoachAdapter', () => {
       adapter.analyzeFrame({ frameBase64: 'ZmFrZQ==', mimeType: 'image/jpeg' }),
     ).rejects.toThrow(InfrastructureError);
   });
+
+  it('supports lazy runtime key resolution without throwing on startup construction', async () => {
+    let runtimeKey = '';
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    instruction: 'Mantiene postura.',
+                    urgency: 'CAPTURE_NOW',
+                    confidenceScore: 0.95,
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    });
+
+    const adapter = new GeminiPoseCoachAdapter({
+      resolveApiKey: async () => runtimeKey,
+      fetchFn: mockFetch as unknown as typeof fetch,
+      nowFn: () => 1_700_000_001_000,
+    });
+
+    await expect(
+      adapter.analyzeFrame({ frameBase64: 'ZmFrZQ==', mimeType: 'image/jpeg' }),
+    ).rejects.toMatchObject({ code: 'MISSING_GEMINI_API_KEY' });
+
+    runtimeKey = 'user-saved-key-12345';
+    const feedback = await adapter.analyzeFrame({
+      frameBase64: 'ZmFrZQ==',
+      mimeType: 'image/jpeg',
+    });
+
+    expect(feedback.urgency).toBe('CAPTURE_NOW');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
 });

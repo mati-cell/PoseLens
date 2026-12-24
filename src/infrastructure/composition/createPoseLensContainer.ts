@@ -2,6 +2,7 @@ import {
   CoachPoseSessionUseCase,
   CurateBurstUseCase,
   ManageCuratedShotUseCase,
+  ManageGeminiKeyUseCase,
   ManageSessionHistoryUseCase,
   ManageStudioPreferencesUseCase,
 } from '@application/index';
@@ -29,6 +30,10 @@ import {
   ExpoImageNormalizerAdapter,
 } from '@infrastructure/media/ExpoImageNormalizerAdapter';
 import {
+  createExpoGeminiKeyStorageDriver,
+  ExpoGeminiKeyStorageAdapter,
+} from '@infrastructure/storage/ExpoGeminiKeyStorageAdapter';
+import {
   createExpoPreferencesStorageDriver,
   ExpoPreferencesAdapter,
 } from '@infrastructure/storage/ExpoPreferencesAdapter';
@@ -47,6 +52,7 @@ export interface PoseLensContainer {
   readonly manageShotUseCase: ManageCuratedShotUseCase;
   readonly preferencesUseCase: ManageStudioPreferencesUseCase;
   readonly sessionHistoryUseCase: ManageSessionHistoryUseCase;
+  readonly geminiKeyUseCase: ManageGeminiKeyUseCase;
   readonly imageNormalizer: ExpoImageNormalizerAdapter;
   readonly brightnessAdapter: ExpoSoftLightBrightnessAdapter;
   readonly hapticsAdapter: ExpoHapticsAdapter;
@@ -54,8 +60,8 @@ export interface PoseLensContainer {
 }
 
 export interface CreateContainerOptions {
-  readonly geminiApiKey: string;
-  readonly geminiModel?: string;
+  readonly geminiApiKey?: string | undefined;
+  readonly geminiModel?: string | undefined;
 }
 
 export function createPoseLensContainer(options: CreateContainerOptions): PoseLensContainer {
@@ -72,11 +78,21 @@ export function createPoseLensContainer(options: CreateContainerOptions): PoseLe
   const sessionHistoryAdapter = new ExpoSessionHistoryAdapter(
     createExpoSessionHistoryStorageDriver(),
   );
+  const geminiKeyStorageAdapter = new ExpoGeminiKeyStorageAdapter(
+    createExpoGeminiKeyStorageDriver(),
+  );
+  const geminiKeyUseCase = new ManageGeminiKeyUseCase(
+    geminiKeyStorageAdapter,
+    options.geminiApiKey,
+  );
 
   const clientConfig =
     options.geminiModel === undefined
-      ? { apiKey: options.geminiApiKey }
-      : { apiKey: options.geminiApiKey, model: options.geminiModel };
+      ? { resolveApiKey: () => geminiKeyUseCase.resolveApiKey() }
+      : {
+          resolveApiKey: () => geminiKeyUseCase.resolveApiKey(),
+          model: options.geminiModel,
+        };
 
   const poseCoach = new GeminiPoseCoachAdapter(clientConfig);
   const photoCurator = new GeminiPhotoCuratorAdapter({
@@ -90,6 +106,7 @@ export function createPoseLensContainer(options: CreateContainerOptions): PoseLe
     manageShotUseCase: new ManageCuratedShotUseCase(photoLibrary),
     preferencesUseCase: new ManageStudioPreferencesUseCase(preferencesAdapter),
     sessionHistoryUseCase: new ManageSessionHistoryUseCase(sessionHistoryAdapter),
+    geminiKeyUseCase,
     imageNormalizer,
     brightnessAdapter,
     hapticsAdapter,

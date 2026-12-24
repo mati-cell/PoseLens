@@ -38,6 +38,11 @@ export {
   type NormalizeImageInput,
 } from './media/ExpoImageNormalizerAdapter';
 export {
+  createExpoGeminiKeyStorageDriver,
+  ExpoGeminiKeyStorageAdapter,
+  type GeminiKeyStorageDriver,
+} from './storage/ExpoGeminiKeyStorageAdapter';
+export {
   createExpoPreferencesStorageDriver,
   ExpoPreferencesAdapter,
   type PreferencesStorageDriver,

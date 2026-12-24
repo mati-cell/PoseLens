@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import {
+  type CameraShotPlan,
   type CoachingFeedback,
   DEFAULT_CONTROLS_VISIBLE,
   DEFAULT_OVERLAY_TRANSFORM,
@@ -22,10 +23,15 @@ import {
   type PoseGuide,
   PoseNavigationPolicy,
   resetOverlayTransform,
+  ShotPlanPolicy,
   type ViewportDimensions,
 } from '@domain/index';
 import { POSE_OVERLAY_ASSETS } from '@presentation/assets/poseOverlays';
-import { ChevronIcon, ResetTransformIcon } from '@presentation/components/StudioIcons';
+import {
+  CameraFramingIcon,
+  ChevronIcon,
+  ResetTransformIcon,
+} from '@presentation/components/StudioIcons';
 import {
   colors,
   MIN_TOUCH_TARGET_DP,
@@ -72,6 +78,8 @@ export interface PoseOverlayCanvasProps {
   readonly coachError?: string | null;
   readonly liveCoachActive?: boolean;
   readonly onStepPose?: ((direction: 'PREV' | 'NEXT') => void) | undefined;
+  readonly currentZoom?: number | undefined;
+  readonly onApplyRecommendedZoom?: ((plan: CameraShotPlan) => void) | undefined;
   readonly onHapticCue?: ((kind: 'light' | 'success') => void) | undefined;
   readonly topRightReservation?: boolean;
 }
@@ -88,6 +96,8 @@ export function PoseOverlayCanvas({
   coachError = null,
   liveCoachActive = false,
   onStepPose,
+  currentZoom = 1,
+  onApplyRecommendedZoom,
   onHapticCue,
   topRightReservation = false,
 }: PoseOverlayCanvasProps): React.JSX.Element {
@@ -112,6 +122,7 @@ export function PoseOverlayCanvas({
   const animTranslateY = useRef(new Animated.Value(0)).current;
   const animScale = useRef(new Animated.Value(1)).current;
   const chromeOpacity = useRef(new Animated.Value(controlsVisible ? 1 : 0)).current;
+  const shotPlanOpacity = useRef(new Animated.Value(1)).current;
 
   const hintOpacity = useMemo(
     () =>
@@ -421,6 +432,24 @@ export function PoseOverlayCanvas({
 
   const showCoachHud = Boolean(coachError || coachingFeedback || liveCoachActive || isAnalyzing);
   const positionMeta = PoseNavigationPolicy.getCategoryPosition(guide);
+  const shotPlan = useMemo(() => ShotPlanPolicy.resolveShotPlanForPose(guide), [guide]);
+  const isZoomAligned = shotPlan
+    ? ShotPlanPolicy.isZoomMatchingRecommendation(currentZoom, shotPlan.recommendedZoom)
+    : false;
+
+  useEffect(() => {
+    if (!shotPlan || reduceMotionEnabled) {
+      shotPlanOpacity.setValue(1);
+      return;
+    }
+    shotPlanOpacity.setValue(0.35);
+    Animated.timing(shotPlanOpacity, {
+      toValue: 1,
+      duration: 160,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [guide?.id, reduceMotionEnabled, shotPlan, shotPlanOpacity]);
 
   return (
     <View
@@ -474,76 +503,120 @@ export function PoseOverlayCanvas({
         <View pointerEvents="none" style={[styles.cornerBracket, styles.bottomLeft]} />
         <View pointerEvents="none" style={[styles.cornerBracket, styles.bottomRight]} />
 
-        {showCoachHud ? (
-          <View
-            pointerEvents="none"
-            style={[
-              styles.topPill,
-              topRightReservation && styles.topPillWithRightGap,
-              styles.coachPill,
-              coachError
-                ? styles.hudPillError
-                : coachingFeedback?.urgency === 'CAPTURE_NOW'
-                  ? styles.hudPillSuccess
-                  : null,
-            ]}
-          >
-            <View style={styles.hudHeaderRow}>
-              <Text style={styles.hudAccentLabel}>Coach IA</Text>
-              {isAnalyzing ? <ActivityIndicator size="small" color={colors.accent} /> : null}
-            </View>
-            {coachError ? (
-              <Text style={styles.hudErrorText}>{coachError}</Text>
-            ) : coachingFeedback ? (
-              <Text style={styles.hudInstruction}>{coachingFeedback.instruction}</Text>
-            ) : (
-              <Text style={styles.hudSubtleText}>Analizando encuadre…</Text>
-            )}
-          </View>
-        ) : guide && showOverlay ? (
-          <Pressable
-            onPress={() => setCueExpanded((prev) => !prev)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: cueExpanded }}
-            accessibilityLabel={`Indicaciones de pose ${guide.title}. Toca para ${cueExpanded ? 'contraer' : 'ver detalles'}`}
-            style={({ pressed }) => [
-              styles.topPill,
-              topRightReservation && styles.topPillWithRightGap,
-              pressed && styles.pressed,
-            ]}
-          >
-            <View style={styles.hudHeaderRow}>
-              <View style={styles.cueSummaryLeft}>
-                <Text style={styles.hudAccentLabel}>
-                  {CATEGORY_SHORT_LABELS[guide.category]}
-                  {positionMeta ? ` ${positionMeta.position}/${positionMeta.total}` : ''}
-                </Text>
-                <Text style={styles.cueTitle} numberOfLines={1}>
-                  {guide.title}
-                </Text>
-                {overlayMirrored ? <Text style={styles.mirrorTag}>Espejada</Text> : null}
+        <View
+          pointerEvents="box-none"
+          style={[styles.topHudStack, topRightReservation && styles.topHudStackWithRightGap]}
+        >
+          {showCoachHud ? (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.topPill,
+                styles.coachPill,
+                coachError
+                  ? styles.hudPillError
+                  : coachingFeedback?.urgency === 'CAPTURE_NOW'
+                    ? styles.hudPillSuccess
+                    : null,
+              ]}
+            >
+              <View style={styles.hudHeaderRow}>
+                <Text style={styles.hudAccentLabel}>Coach IA</Text>
+                {isAnalyzing ? <ActivityIndicator size="small" color={colors.accent} /> : null}
               </View>
-              <ChevronIcon
-                direction={cueExpanded ? 'up' : 'down'}
-                size={16}
-                color={colors.textSecondary}
-              />
+              {coachError ? (
+                <Text style={styles.hudErrorText}>{coachError}</Text>
+              ) : coachingFeedback ? (
+                <Text style={styles.hudInstruction}>{coachingFeedback.instruction}</Text>
+              ) : (
+                <Text style={styles.hudSubtleText}>Analizando encuadre…</Text>
+              )}
             </View>
+          ) : guide && showOverlay ? (
+            <Pressable
+              onPress={() => setCueExpanded((prev) => !prev)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: cueExpanded }}
+              accessibilityLabel={`Indicaciones de pose ${guide.title}. Toca para ${cueExpanded ? 'contraer' : 'ver detalles'}`}
+              style={({ pressed }) => [styles.topPill, pressed && styles.pressed]}
+            >
+              <View style={styles.hudHeaderRow}>
+                <View style={styles.cueSummaryLeft}>
+                  <Text style={styles.hudAccentLabel}>
+                    {CATEGORY_SHORT_LABELS[guide.category]}
+                    {positionMeta ? ` ${positionMeta.position}/${positionMeta.total}` : ''}
+                  </Text>
+                  <Text style={styles.cueTitle} numberOfLines={1}>
+                    {guide.title}
+                  </Text>
+                  {overlayMirrored ? <Text style={styles.mirrorTag}>Espejada</Text> : null}
+                </View>
+                <ChevronIcon
+                  direction={cueExpanded ? 'up' : 'down'}
+                  size={16}
+                  color={colors.textSecondary}
+                />
+              </View>
 
-            {cueExpanded ? (
-              <View style={styles.expandedCueBody}>
-                <Text style={styles.cueLine}>
-                  <Text style={styles.cueKey}>Pose: </Text>
-                  {guide.subjectCue}
+              {cueExpanded ? (
+                <View style={styles.expandedCueBody}>
+                  <Text style={styles.cueLine}>
+                    <Text style={styles.cueKey}>Pose: </Text>
+                    {guide.subjectCue}
+                  </Text>
+                  <Text style={styles.cueLine}>
+                    <Text style={styles.cueKey}>Cámara: </Text>
+                    {guide.photographerCue}
+                  </Text>
+                  {shotPlan ? (
+                    <Text style={styles.cueLine}>
+                      <Text style={styles.cueKey}>Encuadre: </Text>
+                      {ShotPlanPolicy.formatShotPlanBadge(shotPlan)}
+                      {shotPlan.angleHint ? ` · ${shotPlan.angleHint}` : ''}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+            </Pressable>
+          ) : null}
+
+          {guide && showOverlay && shotPlan ? (
+            <Animated.View
+              pointerEvents="box-none"
+              style={{ opacity: shotPlanOpacity, alignSelf: 'flex-start' }}
+            >
+              <Pressable
+                onPress={() => onApplyRecommendedZoom?.(shotPlan)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isZoomAligned }}
+                accessibilityLabel={
+                  isZoomAligned
+                    ? `Encuadre recomendado ${ShotPlanPolicy.formatShotPlanBadge(shotPlan)}, zoom alineado`
+                    : `Encuadre recomendado ${ShotPlanPolicy.formatShotPlanBadge(shotPlan)}. Toca para aplicar zoom ${shotPlan.recommendedZoom}×`
+                }
+                style={({ pressed }) => [
+                  styles.shotPlanPill,
+                  isZoomAligned && styles.shotPlanPillAligned,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <CameraFramingIcon
+                  size={15}
+                  color={isZoomAligned ? colors.accent : colors.textPrimary}
+                />
+                <Text style={styles.shotPlanText} numberOfLines={1}>
+                  {ShotPlanPolicy.formatShotPlanBadge(shotPlan)}
                 </Text>
-                <Text style={styles.cueLine}>
-                  <Text style={styles.cueKey}>Cámara: </Text>
-                  {guide.photographerCue}
-                </Text>
-              </View>
-            ) : null}
-          </Pressable>
-        ) : null}
+                <View
+                  style={[
+                    styles.shotPlanDot,
+                    isZoomAligned ? styles.shotPlanDotAligned : styles.shotPlanDotPending,
+                  ]}
+                />
+              </Pressable>
+            </Animated.View>
+          ) : null}
+        </View>
 
         {guide && showOverlay && isTransformed ? (
           <Pressable
@@ -641,11 +714,17 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  topPill: {
+  topHudStack: {
     position: 'absolute',
     top: spacing.sm,
     left: spacing.sm,
     right: spacing.sm,
+    gap: 6,
+  },
+  topHudStackWithRightGap: {
+    right: 64,
+  },
+  topPill: {
     minHeight: MIN_TOUCH_TARGET_DP,
     backgroundColor: colors.floatingPillBg,
     borderWidth: 1,
@@ -655,8 +734,37 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     justifyContent: 'center',
   },
-  topPillWithRightGap: {
-    right: 64,
+  shotPlanPill: {
+    minHeight: MIN_TOUCH_TARGET_DP,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.pill,
+    backgroundColor: colors.floatingPillBg,
+    borderWidth: 1,
+    borderColor: colors.floatingPillBorder,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  shotPlanPillAligned: {
+    borderColor: colors.floatingPillActiveBorder,
+    backgroundColor: colors.floatingPillActiveBg,
+  },
+  shotPlanText: {
+    ...typography.monoMetric,
+    fontSize: 12,
+    color: colors.textPrimary,
+  },
+  shotPlanDot: {
+    width: 7,
+    height: 7,
+    borderRadius: radii.pill,
+  },
+  shotPlanDotAligned: {
+    backgroundColor: colors.accent,
+  },
+  shotPlanDotPending: {
+    borderWidth: 1.5,
+    borderColor: colors.textSecondary,
   },
   coachPill: {
     backgroundColor: colors.floatingPillStrongBg,

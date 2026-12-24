@@ -24,6 +24,7 @@ import {
   CAMERA_ZOOM_PRESETS,
   type CameraFlashMode,
   CameraFlashPolicy,
+  type CameraShotPlan,
   type CameraZoomPreset,
   type CaptureTimerSeconds,
   type CoachingFeedback,
@@ -48,6 +49,7 @@ import {
   PoseGuideCatalog,
   PoseNavigationPolicy,
   type ShotCandidate,
+  ShotPlanPolicy,
   type SoftLightConfig,
   type SoftLightPreset,
   StudioChromeVisibilityPolicy,
@@ -876,6 +878,17 @@ export function StudioScreen({
     [onHapticCue, onZoomChange],
   );
 
+  const handleApplyRecommendedZoom = useCallback(
+    (plan: CameraShotPlan) => {
+      const currentMultiplier = ShotPlanPolicy.getZoomMultiplierForPreset(zoomPreset);
+      if (ShotPlanPolicy.isZoomMatchingRecommendation(currentMultiplier, plan.recommendedZoom)) {
+        return;
+      }
+      handleSelectZoom(ShotPlanPolicy.getPresetForRecommendedZoom(plan.recommendedZoom));
+    },
+    [handleSelectZoom, zoomPreset],
+  );
+
   const handleShutterPressIn = useCallback(() => {
     if (reduceMotionEnabled) {
       return;
@@ -941,6 +954,8 @@ export function StudioScreen({
           coachError={coachError}
           liveCoachActive={liveCoachActive}
           onStepPose={activeGuide ? handleStepPose : undefined}
+          currentZoom={ShotPlanPolicy.getZoomMultiplierForPreset(zoomPreset)}
+          onApplyRecommendedZoom={handleApplyRecommendedZoom}
           onHapticCue={onHapticCue}
           topRightReservation={Boolean(onToggleCameraFacing)}
         />

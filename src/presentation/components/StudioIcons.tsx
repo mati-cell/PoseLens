@@ -320,3 +320,27 @@ export function GuideBookIcon({ size = 17, color = '#F4F6FA' }: IconProps): Reac
     </Svg>
   );
 }
+
+export function CameraFramingIcon({
+  size = 16,
+  color = '#F4F6FA',
+}: IconProps): React.JSX.Element {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M4 8V5.5C4 4.7 4.7 4 5.5 4H8M16 4H18.5C19.3 4 20 4.7 20 5.5V8M20 16V18.5C20 19.3 19.3 20 18.5 20H16M8 20H5.5C4.7 20 4 19.3 4 18.5V16"
+        stroke={color}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Path
+        d="M7.5 12H16.5"
+        stroke={color}
+        strokeWidth={1.6}
+        strokeLinecap="round"
+      />
+      <Circle cx={12} cy={12} r={2.2} fill={color} />
+    </Svg>
+  );
+}

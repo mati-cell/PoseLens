@@ -14,6 +14,7 @@ export const QUICK_SEARCH_SUGGESTIONS: readonly string[] = Object.freeze([
 
 const CATEGORY_SEARCH_ALIASES: Record<PoseCategory, string> = {
   STANDING: 'de pie parado cuerpo entero',
+  THREE_QUARTER: '3/4 tres cuartos plano americano medio editorial',
   LEANING: 'apoyado pared baranda columna',
   SEATED: 'sentado escalon silla banco mesa cafe',
   WALKING: 'caminando paso movimiento calle',

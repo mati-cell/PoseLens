@@ -30,6 +30,15 @@ describe('PoseSearchPolicy', () => {
     expect(
       PoseSearchPolicy.filterGuides(allGuides, 'mejilla').map((guide) => guide.id),
     ).toContain('portrait_hand_on_cheek');
+    expect(
+      PoseSearchPolicy.filterGuides(allGuides, 'editorial').map((guide) => guide.id),
+    ).toContain('stand_no_face');
+    expect(
+      PoseSearchPolicy.filterGuides(allGuides, 'paso').map((guide) => guide.id),
+    ).toContain('stand_kick');
+    expect(
+      PoseSearchPolicy.selectGuidesForPicker(allGuides, 'THREE_QUARTER', [], '').length,
+    ).toBeGreaterThanOrEqual(5);
   });
 
   it('ranks title matches ahead of cue-only matches while returning all guides for blank queries', () => {

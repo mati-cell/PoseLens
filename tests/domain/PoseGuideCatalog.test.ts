@@ -3,7 +3,8 @@ import type { PoseCategory } from '@domain/models/PoseGuide';
 import { PoseGuideCatalog } from '@domain/models/PoseGuideCatalog';
 
 const EXPECTED_CATEGORY_COUNTS: Record<PoseCategory, number> = {
-  STANDING: 9,
+  STANDING: 6,
+  THREE_QUARTER: 5,
   LEANING: 5,
   SEATED: 7,
   WALKING: 4,
@@ -13,12 +14,12 @@ const EXPECTED_CATEGORY_COUNTS: Record<PoseCategory, number> = {
 };
 
 describe('PoseGuideCatalog', () => {
-  it('contains 40 unique male pose guides across 7 categories with subjectCue and photographerCue', () => {
+  it('contains 42 unique male pose guides across 8 categories with subjectCue and photographerCue', () => {
     const all = PoseGuideCatalog.getAll();
     const ids = new Set(all.map((guide) => guide.id));
 
-    expect(all).toHaveLength(40);
-    expect(ids.size).toBe(40);
+    expect(all).toHaveLength(42);
+    expect(ids.size).toBe(42);
 
     for (const guide of all) {
       expect(guide.title.trim().length).toBeGreaterThan(0);
@@ -28,17 +29,20 @@ describe('PoseGuideCatalog', () => {
     }
   });
 
-  it('matches exact counts across all 7 categories', () => {
+  it('matches exact counts across all 8 categories', () => {
     for (const [category, expectedCount] of Object.entries(EXPECTED_CATEGORY_COUNTS)) {
       const guides = PoseGuideCatalog.getByCategory(category as PoseCategory);
       expect(guides, `Category ${category} count`).toHaveLength(expectedCount);
     }
   });
 
-  it('exposes standing_pockets_stride as default guide and resolves findById including new high-impact poses', () => {
+  it('exposes standing_pockets_stride as default guide and resolves findById across categories including THREE_QUARTER', () => {
     const defaultGuide = PoseGuideCatalog.getDefault();
 
     expect(defaultGuide.id).toBe('standing_pockets_stride');
+    expect(PoseGuideCatalog.findById('standing_cuff_adjust')?.category).toBe('THREE_QUARTER');
+    expect(PoseGuideCatalog.findById('stand_no_face')?.category).toBe('THREE_QUARTER');
+    expect(PoseGuideCatalog.findById('stand_kick')?.category).toBe('STANDING');
     expect(PoseGuideCatalog.findById('selfie_hand_chin')?.category).toBe('SELFIE');
     expect(PoseGuideCatalog.findById('selfie_sunglasses')?.category).toBe('SELFIE');
     expect(PoseGuideCatalog.findById('mirror_classic_chest')?.category).toBe('MIRROR');

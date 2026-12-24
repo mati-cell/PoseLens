@@ -42,6 +42,7 @@ import {
 
 const CATEGORY_SHORT_LABELS: Record<PoseCategory, string> = {
   STANDING: 'De pie',
+  THREE_QUARTER: '3/4',
   LEANING: 'Apoyado',
   SEATED: 'Sentado',
   WALKING: 'Caminando',

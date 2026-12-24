@@ -27,6 +27,8 @@ import selfieHandChin from '../../../assets/poses/selfie_hand_chin.png';
 import selfieHighThreeQuarter from '../../../assets/poses/selfie_high_three_quarter.png';
 import selfieOutdoorHorizon from '../../../assets/poses/selfie_outdoor_horizon.png';
 import selfieSunglasses from '../../../assets/poses/selfie_sunglasses.png';
+import standKick from '../../../assets/poses/stand_kick.png';
+import standNoFace from '../../../assets/poses/stand_no_face.png';
 import standingArmsRelaxed from '../../../assets/poses/standing_arms_relaxed.png';
 import standingBeltAdjust from '../../../assets/poses/standing_belt_adjust.png';
 import standingBothPockets from '../../../assets/poses/standing_both_pockets.png';
@@ -51,6 +53,8 @@ export const POSE_OVERLAY_ASSETS: Record<PoseOverlayKey, ImageSourcePropType> = 
   standing_jacket_put_on: standingJacketPutOn,
   standing_belt_adjust: standingBeltAdjust,
   standing_coffee_hold: standingCoffeeHold,
+  stand_kick: standKick,
+  stand_no_face: standNoFace,
   leaning_wall_shoulder: leaningWallShoulder,
   leaning_railing_back: leaningRailingBack,
   leaning_railing_front: leaningRailingFront,

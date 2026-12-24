@@ -73,6 +73,7 @@ describe('ShotPlanPolicy', () => {
 
     const categories: readonly PoseCategory[] = [
       'STANDING',
+      'THREE_QUARTER',
       'LEANING',
       'SEATED',
       'WALKING',
@@ -104,9 +105,9 @@ describe('ShotPlanPolicy', () => {
     ).toBe(1.5);
   });
 
-  it('covers 100% of the built-in 40-pose catalog with explicit coherent shot plans', () => {
+  it('covers 100% of the built-in pose catalog with explicit coherent shot plans', () => {
     const guides = PoseGuideCatalog.getAll();
-    expect(guides.length).toBeGreaterThanOrEqual(40);
+    expect(guides.length).toBeGreaterThanOrEqual(42);
 
     for (const guide of guides) {
       expect(guide.shotPlan, `Missing explicit shotPlan on ${guide.id}`).toBeDefined();

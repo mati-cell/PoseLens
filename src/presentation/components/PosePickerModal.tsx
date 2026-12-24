@@ -46,6 +46,7 @@ const FILTER_TABS: readonly { readonly id: PosePickerFilterTab; readonly label: 
   { id: 'ALL', label: 'Todas' },
   { id: 'FAVORITES', label: 'Favoritas' },
   { id: 'PORTRAIT', label: 'Retrato' },
+  { id: 'THREE_QUARTER', label: '3/4' },
   { id: 'STANDING', label: 'De pie' },
   { id: 'LEANING', label: 'Apoyado' },
   { id: 'SEATED', label: 'Sentado' },

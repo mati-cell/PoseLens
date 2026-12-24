@@ -2,6 +2,7 @@ import type { CameraShotPlan } from '@domain/validation/ShotPlanPolicy';
 
 export type PoseCategory =
   | 'STANDING'
+  | 'THREE_QUARTER'
   | 'LEANING'
   | 'SEATED'
   | 'WALKING'
@@ -21,6 +22,8 @@ export const POSE_GUIDE_IDS = [
   'standing_jacket_put_on',
   'standing_belt_adjust',
   'standing_coffee_hold',
+  'stand_kick',
+  'stand_no_face',
   'leaning_wall_shoulder',
   'leaning_railing_back',
   'leaning_railing_front',

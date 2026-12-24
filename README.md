@@ -1,6 +1,6 @@
 # PoseLens
 
-**PoseLens** (`v1.1.0`) is a mobile pose-direction studio and photography assistant built with Clean Architecture and TypeScript. It centers capture around a curated **32-pose** visual mannequin catalog overlaid transparently on a live camera viewfinder, paired with a continuous tactile opacity dial, `3×3` rule-of-thirds composition grid, hardware rear flash, native horizon level, screen-based Soft Light, quick pinch-to-zoom shot review, optional Gemini live coaching, and intelligent burst curation (`POST` / `KEEP` / `DELETE`).
+**PoseLens** (`v1.1.1`) is a mobile pose-direction studio and photography assistant built with Clean Architecture and TypeScript. It centers capture around a curated **32-pose** visual mannequin catalog overlaid transparently on a live camera viewfinder, paired with a continuous tactile opacity dial, `3×3` rule-of-thirds composition grid, hardware rear flash, native horizon level, screen-based Soft Light, quick pinch-to-zoom shot review with pose comparison, optional Gemini live coaching, and intelligent burst curation (`POST` / `KEEP` / `DELETE`).
 
 ---
 
@@ -12,7 +12,7 @@
 - **Optional `3×3` Rule-of-Thirds Grid & Clean Preview**: Lightweight hairline `CompositionGridOverlay` (`rgba(255, 255, 255, 0.28)`), persisted cleanly via `showCompositionGrid` (`false` by default) and automatically hidden together with all studio controls on a single-tap Clean Preview toggle (`StudioChromeVisibilityPolicy`, Reduce Motion aware).
 - **Hardware Rear Flash & Horizon Level Indicator**: Rear flash cycling (`Off` / `Auto` / `On`, automatic `off` fallback on front camera via `CameraFlashPolicy`) and a live `expo-sensors` roll horizon level (`HorizonLevelIndicator`, low-pass smoothing, single haptic cue within `±1.5°`, `AppState`-aware lifecycle).
 - **Direct Overlay Gestures (`Drag & Pinch` + `Reset`)**: Smooth one-finger pan and two-finger pinch scaling (`0.6×–1.8×`) with safe viewport clamping, mirror-invariant horizontal drag (`overlayMirrored`), double-tap reset, contextual `Reset` pill, previous/next category arrows, collapsible `subjectCue`/`photographerCue` chip, and persisted favorites (`favoritePoseIds`).
-- **Quick Last-Shot Review (`Pinch-to-Zoom`)**: Bottom-left floating thumbnail of the latest single shot opens `LastShotReviewModal` with pinch-to-zoom (`1×–4×`), bounded panning, double-tap `2.5×` toggle, Reduce Motion support, and two-step discard confirmation.
+- **Quick Last-Shot Review (`Pinch-to-Zoom` & Pose Compare)**: Bottom-left floating thumbnail of the latest single shot opens `LastShotReviewModal` with pinch-to-zoom (`1×–4×`), bounded panning, double-tap `2.5×` toggle, a translucent **`Pose`** overlay comparison toggle respecting capture mirror orientation, Reduce Motion support, and two-step discard confirmation.
 - **On-Demand AI Coach, Soft Light & Runtime API Key**: Optional Google Gemini live framing coaching (`expo-speech`) and automated 2–10 photo burst curation (`POST` / `KEEP` / `DELETE`), with an in-app **`Clave IA`** settings modal (`GeminiKeyModal`) so PoseLens always launches straight into the camera and users can paste their own Gemini API key locally at any time, paired with Soft Light presets (`WARM`, `GOLDEN_HOUR`, `NEUTRAL`, `COOL`) synced via `expo-brightness`.
 
 ---
@@ -48,7 +48,7 @@ flowchart TD
 
 - **Framework**: React Native + Expo (SDK 54) + TypeScript (`strict` & `exactOptionalPropertyTypes` enabled)
 - **Native Modules**: `expo-camera`, `expo-sensors`, `expo-haptics`, `expo-speech`, `expo-image-manipulator`, `expo-brightness`, `expo-file-system`, `expo-media-library`, `react-native-svg`
-- **Testing & Quality**: Vitest (**48 test files / 161 unit, integration & architecture boundary tests**), ESLint, TypeScript checks, Android bundle export verification
+- **Testing & Quality**: Vitest (**48 test files / 163 unit, integration & architecture boundary tests**), ESLint, TypeScript checks, Android bundle export verification
 - **AI & Curation**: Google Gemini API (multimodal frame analysis & structured JSON burst curation)
 - **Architecture**: Clean Architecture, SOLID principles, Selective TDD (Red → Green → Refactor)
 
@@ -132,7 +132,7 @@ PoseLens/
 
 ## Building the Android APK (`EAS Build`)
 
-PoseLens includes [eas.json](eas.json) configured for internal `.apk` distribution under `build.preview` (Android package `com.matiasribco.poselens`, version `1.1.0`).
+PoseLens includes [eas.json](eas.json) configured for internal `.apk` distribution under `build.preview` (Android package `com.matiasribco.poselens`, version `1.1.1`).
 
 1. **Install and sign in to EAS CLI**
 

@@ -113,8 +113,11 @@ export {
   DEFAULT_CAMERA_FLASH_MODE,
 } from './validation/CameraFlashPolicy';
 export {
+  DEFAULT_SHOW_POSE_COMPARISON,
   type LastCapturedShot,
   LastShotReviewPolicy,
+  POSE_COMPARISON_OVERLAY_OPACITY,
+  type PoseComparisonOverlayState,
 } from './validation/LastShotReviewPolicy';
 export {
   DEFAULT_PREVIEW_ZOOM_TRANSFORM,

@@ -1,6 +1,6 @@
 {
   "name": "poselens",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "AI-powered mobile pose direction, screen soft-light, real-time photography coaching, and burst photo curation.",
   "main": "index.ts",

@@ -10,6 +10,8 @@ describe('ManageStudioPreferencesUseCase', () => {
         voiceEnabled: false,
         showCompositionGrid: true,
         timerSeconds: 99,
+        intervalShotCount: 99,
+        intervalSeconds: 99,
         burstCount: 15,
         hasCompletedOnboarding: true,
         subjectGender: 'MALE',
@@ -28,6 +30,8 @@ describe('ManageStudioPreferencesUseCase', () => {
     expect(loaded.voiceEnabled).toBe(false);
     expect(loaded.showCompositionGrid).toBe(true);
     expect(loaded.timerSeconds).toBe(0);
+    expect(loaded.intervalShotCount).toBe(1);
+    expect(loaded.intervalSeconds).toBe(3);
     expect(loaded.burstCount).toBe(10);
     expect(loaded.hasCompletedOnboarding).toBe(true);
     expect(loaded.subjectGender).toBe('MALE');
@@ -49,6 +53,8 @@ describe('ManageStudioPreferencesUseCase', () => {
       ...DEFAULT_STUDIO_PREFERENCES,
       showCompositionGrid: true,
       timerSeconds: 5,
+      intervalShotCount: 3,
+      intervalSeconds: 5,
       burstCount: 1,
       overlayOpacity: 0.01,
       overlayMirrored: true,
@@ -57,6 +63,8 @@ describe('ManageStudioPreferencesUseCase', () => {
 
     expect(saved.showCompositionGrid).toBe(true);
     expect(saved.timerSeconds).toBe(5);
+    expect(saved.intervalShotCount).toBe(3);
+    expect(saved.intervalSeconds).toBe(5);
     expect(saved.burstCount).toBe(2);
     expect(saved.overlayOpacity).toBe(0.1);
     expect(saved.overlayMirrored).toBe(true);

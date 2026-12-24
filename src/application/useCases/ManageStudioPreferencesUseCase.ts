@@ -4,6 +4,7 @@ import { MAX_BURST_SHOTS, MIN_BURST_SHOTS } from '@domain/validation/BurstValida
 import { CameraFlashPolicy } from '@domain/validation/CameraFlashPolicy';
 import { CaptureTimerPolicy } from '@domain/validation/CaptureTimerPolicy';
 import { FavoritePosesPolicy } from '@domain/validation/FavoritePosesPolicy';
+import { IntervalometerPolicy } from '@domain/validation/IntervalometerPolicy';
 import { OverlayDisplayPolicy } from '@domain/validation/OverlayDisplayPolicy';
 
 function clampBurstCount(count: number): number {
@@ -18,6 +19,8 @@ function sanitizePreferences(prefs: StudioPreferences): StudioPreferences {
     voiceEnabled: Boolean(prefs.voiceEnabled),
     showCompositionGrid: Boolean(prefs.showCompositionGrid),
     timerSeconds: CaptureTimerPolicy.normalize(prefs.timerSeconds),
+    intervalShotCount: IntervalometerPolicy.sanitizeShotCount(prefs.intervalShotCount),
+    intervalSeconds: IntervalometerPolicy.sanitizeIntervalSeconds(prefs.intervalSeconds),
     burstCount: clampBurstCount(prefs.burstCount),
     hasCompletedOnboarding: Boolean(prefs.hasCompletedOnboarding),
     subjectGender: prefs.subjectGender === 'FEMALE' ? 'FEMALE' : 'MALE',

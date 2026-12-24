@@ -46,6 +46,18 @@ export {
   TIMER_SECONDS_OPTIONS,
 } from './validation/CaptureTimerPolicy';
 export {
+  DEFAULT_INTERVAL_GAP_SECONDS,
+  DEFAULT_INTERVAL_SHOT_COUNT,
+  DEFAULT_INTERVALOMETER_CONFIG,
+  INTERVAL_GAP_SECONDS_OPTIONS,
+  INTERVAL_SHOT_COUNT_OPTIONS,
+  type IntervalCountdownPhase,
+  type IntervalGapSeconds,
+  type IntervalometerConfig,
+  IntervalometerPolicy,
+  type IntervalShotCount,
+} from './validation/IntervalometerPolicy';
+export {
   type CoachingDirection,
   CoachingDirectionPolicy,
 } from './validation/CoachingDirectionPolicy';

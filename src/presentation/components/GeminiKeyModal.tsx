@@ -11,7 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import type { GeminiKeyStatus } from '@domain/index';
+import { type GeminiKeyStatus, POSE_GUIDE_IDS } from '@domain/index';
 import { EyeIcon, KeyIcon } from '@presentation/components/StudioIcons';
 import {
   colors,
@@ -38,7 +38,7 @@ function describeKeySource(status: GeminiKeyStatus): string {
   if (status.source === 'ENV') {
     return `Activa · ${status.maskedPreview ?? 'compilación'} (definida en la build)`;
   }
-  return 'Sin clave configurada · La cámara y las 32 poses funcionan sin conexión';
+  return `Sin clave configurada · La cámara y las ${POSE_GUIDE_IDS.length} poses funcionan sin conexión`;
 }
 
 export function GeminiKeyModal({

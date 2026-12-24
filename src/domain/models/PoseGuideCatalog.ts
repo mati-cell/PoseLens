@@ -56,6 +56,33 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     subjectCue: 'Una mano pasando suavemente por el pelo o la nuca, la otra abajo, expresión tranquila.',
     photographerCue: 'Plano medio, aprovechar luz natural lateral.',
   },
+  {
+    id: 'standing_jacket_put_on',
+    title: 'Poniéndose la campera',
+    category: 'STANDING',
+    subjectGender: 'MALE',
+    overlayKey: 'standing_jacket_put_on',
+    subjectCue: 'Pasando el brazo mientras acomoda la campera sobre los hombros con naturalidad.',
+    photographerCue: 'Plano entero o americano en tres cuartos con luz lateral suave.',
+  },
+  {
+    id: 'standing_belt_adjust',
+    title: 'Acomodando el cinturón',
+    category: 'STANDING',
+    subjectGender: 'MALE',
+    overlayKey: 'standing_belt_adjust',
+    subjectCue: 'De pie en tres cuartos acomodando suavemente la hebilla o pretina mientras mira al costado.',
+    photographerCue: 'Plano entero o desde las rodillas dejando aire arriba y luz limpia.',
+  },
+  {
+    id: 'standing_coffee_hold',
+    title: 'Sosteniendo café',
+    category: 'STANDING',
+    subjectGender: 'MALE',
+    overlayKey: 'standing_coffee_hold',
+    subjectCue: 'Vaso de café a la altura del pecho con una mano, la otra en el bolsillo y mirada lateral.',
+    photographerCue: 'Cuerpo entero a la altura del pecho, cuidando que el vaso no tape el rostro.',
+  },
 
   // B. LEANING (5)
   {
@@ -150,6 +177,24 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     subjectCue: 'Un brazo extendido sobre el respaldo del banco, piernas separadas de forma natural, cabeza apenas inclinada.',
     photographerCue: 'Plano medio-amplio desde diagonal frontal.',
   },
+  {
+    id: 'seated_long_legs',
+    title: 'Sentado piernas largas',
+    category: 'SEATED',
+    subjectGender: 'MALE',
+    overlayKey: 'seated_long_legs',
+    subjectCue: 'Sentado al borde del escalón o banco estirando las piernas en diagonal hacia el frente.',
+    photographerCue: 'Disparar desde ángulo diagonal frontal bajo sin cortar las zapatillas.',
+  },
+  {
+    id: 'seated_crossed_look_away',
+    title: 'Cruzado mirando al costado',
+    category: 'SEATED',
+    subjectGender: 'MALE',
+    overlayKey: 'seated_crossed_look_away',
+    subjectCue: 'Tobillo cruzado sobre la rodilla opuesta, manos relajadas y mirada calma hacia un lado.',
+    photographerCue: 'A la altura de los ojos en tres cuartos, dejando aire hacia el lado donde mira.',
+  },
 
   // D. WALKING (4)
   {
@@ -226,6 +271,15 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     subjectCue: 'Celular ligeramente más arriba cubriendo parcialmente la boca/mentón, hombros derechos, outfit protagonista.',
     photographerCue: 'Buscar luz uniforme desde arriba o costado.',
   },
+  {
+    id: 'mirror_side_crouch',
+    title: 'Espejo agachado 45°',
+    category: 'MIRROR',
+    subjectGender: 'MALE',
+    overlayKey: 'mirror_side_crouch',
+    subjectCue: 'En cuclillas en ángulo de 45° frente al espejo, celular al pecho y mano libre apoyada en la rodilla.',
+    photographerCue: 'Encuadrar de cuerpo completo mostrando zapatillas y silueta sin cortar arriba.',
+  },
 
   // F. SELFIE (4)
   {
@@ -264,6 +318,15 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     subjectCue: 'Brazo extendido en diagonal mostrando el lugar detrás, cuerpo un poco girado respecto al lente.',
     photographerCue: 'Usar angular normal (1×) sin acercar demasiado la cara.',
   },
+  {
+    id: 'selfie_sunglasses',
+    title: 'Selfie con lentes',
+    category: 'SELFIE',
+    subjectGender: 'MALE',
+    overlayKey: 'selfie_sunglasses',
+    subjectCue: 'Rostro girado 20° con lentes de sol y mano libre sosteniendo suavemente el marco lateral.',
+    photographerCue: 'Lente normal (1×) a brazo medio con luz frontal uniforme sin reflejos fuertes.',
+  },
 
   // G. PORTRAIT (4)
   {
@@ -301,6 +364,15 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'portrait_over_shoulder_close',
     subjectCue: 'Espalda y torso girados tres cuartos, volviendo el rostro con calma por encima del hombro.',
     photographerCue: 'Altura de los ojos con fondo despejado en la dirección de la mirada.',
+  },
+  {
+    id: 'portrait_hand_on_cheek',
+    title: 'Mano en mejilla',
+    category: 'PORTRAIT',
+    subjectGender: 'MALE',
+    overlayKey: 'portrait_hand_on_cheek',
+    subjectCue: 'Una mano apoyada suavemente sobre la mejilla y mandíbula mientras inclina levemente la cabeza.',
+    photographerCue: 'Plano corto desde el pecho a la altura de los ojos con luz suave lateral.',
   },
 ]);
 

@@ -64,11 +64,11 @@ import {
   EyeIcon,
   FlashIcon,
   FlipIcon,
-  GridMarkIcon,
   HeartIcon,
-  KeyIcon,
 } from '@presentation/components/StudioIcons';
 import { StudioOnboardingModal } from '@presentation/components/StudioOnboardingModal';
+import { StudioToolsModal } from '@presentation/components/StudioToolsModal';
+import { StudioTopHudBar } from '@presentation/components/StudioTopHudBar';
 import { useHorizonLevel } from '@presentation/hooks/useHorizonLevel';
 import {
   colors,
@@ -207,6 +207,7 @@ export function StudioScreen({
   );
   const [historyVisible, setHistoryVisible] = useState(false);
   const [posePickerVisible, setPosePickerVisible] = useState(false);
+  const [toolsVisible, setToolsVisible] = useState(false);
   const [curationModalVisible, setCurationModalVisible] = useState(false);
   const [lastShotReviewVisible, setLastShotReviewVisible] = useState(false);
   const [geminiKeyModalVisible, setGeminiKeyModalVisible] = useState(false);
@@ -308,7 +309,7 @@ export function StudioScreen({
   const effectiveControlsVisible = StudioChromeVisibilityPolicy.resolveEffectiveVisibility(
     controlsVisible,
     {
-      posePickerOpen: posePickerVisible,
+      posePickerOpen: posePickerVisible || toolsVisible,
       countdownActive: countdownRemaining !== null,
       isCapturing: isCapturingPhoto || isCurating,
     },
@@ -338,6 +339,14 @@ export function StudioScreen({
     );
     setPosePickerVisible(true);
   }, []);
+
+  const handleOpenTools = useCallback(() => {
+    setControlsVisible((prev) =>
+      StudioChromeVisibilityPolicy.ensureVisibleOnAction(prev, { posePickerOpen: true }),
+    );
+    setToolsVisible(true);
+    onHapticCue?.('light');
+  }, [onHapticCue]);
 
   const runWithCountdown = useCallback(
     (action: () => Promise<void>) => {
@@ -389,6 +398,18 @@ export function StudioScreen({
     },
     [onHapticCue],
   );
+
+  const handleToggleLiveCoach = useCallback(() => {
+    if (!liveCoachActive && onSaveGeminiKey && !geminiKeyStatus.configured) {
+      setToolsVisible(false);
+      openGeminiKeyPrompt(
+        'Configura tu clave gratuita de Google Gemini para activar Coach IA en vivo.',
+      );
+      return;
+    }
+    setLiveCoachActive((prev) => !prev);
+    onHapticCue?.('light');
+  }, [geminiKeyStatus.configured, liveCoachActive, onHapticCue, onSaveGeminiKey, openGeminiKeyPrompt]);
 
   const handleAnalyzeFrame = useCallback(async (): Promise<void> => {
     if (!onCaptureFrameRequest) {
@@ -703,158 +724,27 @@ export function StudioScreen({
 
   return (
     <SafeAreaView style={styles.screen}>
-      {/* Floating iOS-style utility bar */}
-      <Animated.View
-        pointerEvents={effectiveControlsVisible ? 'auto' : 'none'}
-        style={[styles.topBarWrapper, { opacity: chromeOpacity }]}
-      >
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.topBarScroll}
-          contentContainerStyle={styles.topBarContent}
-        >
-        <Text style={styles.brandTitle}>PoseLens</Text>
-
-        <Pressable
-          onPress={() => {
-            setTimerSeconds((prev) => CaptureTimerPolicy.nextOption(prev));
-            onHapticCue?.('light');
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={timerSeconds > 0 ? `Temporizador ${timerSeconds} segundos` : 'Activar temporizador'}
-          style={({ pressed }) => [
-            styles.floatingChip,
-            timerSeconds > 0 && styles.floatingChipActive,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.chipText, timerSeconds > 0 && styles.chipTextActive]}>
-            {timerSeconds > 0 ? `${timerSeconds}s` : 'Timer'}
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => {
-            setShowCompositionGrid((prev) => !prev);
-            onHapticCue?.('light');
-          }}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: showCompositionGrid }}
-          accessibilityLabel="Alternar cuadrícula de tercios 3×3"
-          style={({ pressed }) => [
-            styles.floatingChip,
-            styles.iconTextChip,
-            showCompositionGrid && styles.floatingChipActive,
-            pressed && styles.pressed,
-          ]}
-        >
-          <GridMarkIcon
-            size={14}
-            color={showCompositionGrid ? colors.accent : colors.textPrimary}
-          />
-          <Text style={[styles.chipText, showCompositionGrid && styles.chipTextActive]}>
-            Rejilla
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => updateSoftLight((prev) => softLightUseCase.toggle(prev))}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: softLight.enabled }}
-          style={({ pressed }) => [
-            styles.floatingChip,
-            softLight.enabled && styles.floatingChipActive,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.chipText, softLight.enabled && styles.chipTextActive]}>
-            Luz suave
-          </Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => {
-            if (!liveCoachActive && onSaveGeminiKey && !geminiKeyStatus.configured) {
-              openGeminiKeyPrompt(
-                'Configura tu clave gratuita de Google Gemini para activar Coach IA en vivo.',
-              );
-              return;
-            }
-            setLiveCoachActive((prev) => !prev);
-            onHapticCue?.('light');
-          }}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: liveCoachActive }}
-          style={({ pressed }) => [
-            styles.floatingChip,
-            liveCoachActive && styles.floatingChipActive,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.chipText, liveCoachActive && styles.chipTextActive]}>
-            Coach IA
-          </Text>
-        </Pressable>
-
-        {onSaveGeminiKey ? (
-          <Pressable
-            onPress={() => openGeminiKeyPrompt(null)}
-            accessibilityRole="button"
-            accessibilityLabel={
-              geminiKeyStatus.configured
-                ? 'Gestionar clave de Gemini configurada'
-                : 'Configurar clave de Gemini para IA'
-            }
-            style={({ pressed }) => [
-              styles.floatingChip,
-              styles.iconTextChip,
-              geminiKeyStatus.configured && styles.floatingChipActive,
-              pressed && styles.pressed,
-            ]}
-          >
-            <KeyIcon
-              size={14}
-              color={geminiKeyStatus.configured ? colors.accent : colors.textPrimary}
-            />
-            <Text style={[styles.chipText, geminiKeyStatus.configured && styles.chipTextActive]}>
-              Clave IA
-            </Text>
-          </Pressable>
-        ) : null}
-
-        {liveCoachActive ? (
-          <Pressable
-            onPress={() => setVoiceEnabled((prev) => !prev)}
-            accessibilityRole="switch"
-            accessibilityState={{ checked: voiceEnabled }}
-            style={({ pressed }) => [
-              styles.floatingChip,
-              voiceEnabled && styles.floatingChipActive,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Text style={[styles.chipText, voiceEnabled && styles.chipTextActive]}>Voz</Text>
-          </Pressable>
-        ) : null}
-
-        <Pressable
-          onPress={() => setHistoryVisible(true)}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.floatingChip, pressed && styles.pressed]}
-        >
-          <Text style={styles.chipText}>Historial</Text>
-        </Pressable>
-
-        <Pressable
-          onPress={() => setOnboardingVisible(true)}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.floatingChip, pressed && styles.pressed]}
-        >
-          <Text style={styles.chipText}>Guía</Text>
-        </Pressable>
-        </ScrollView>
-      </Animated.View>
+      {/* Floating iOS-style grouped utility capsule */}
+      <StudioTopHudBar
+        visible={effectiveControlsVisible}
+        opacity={chromeOpacity}
+        timerSeconds={timerSeconds}
+        showCompositionGrid={showCompositionGrid}
+        softLightEnabled={softLight.enabled}
+        liveCoachActive={liveCoachActive}
+        toolsOpen={toolsVisible}
+        onCycleTimer={() => {
+          setTimerSeconds((prev) => CaptureTimerPolicy.nextOption(prev));
+          onHapticCue?.('light');
+        }}
+        onToggleGrid={() => {
+          setShowCompositionGrid((prev) => !prev);
+          onHapticCue?.('light');
+        }}
+        onToggleSoftLight={() => updateSoftLight((prev) => softLightUseCase.toggle(prev))}
+        onToggleLiveCoach={handleToggleLiveCoach}
+        onOpenTools={handleOpenTools}
+      />
 
       {/* Primary Viewfinder Canvas */}
       <View style={styles.viewfinder}>
@@ -1249,6 +1139,24 @@ export function StudioScreen({
         </View>
       </Modal>
 
+      <StudioToolsModal
+        visible={toolsVisible}
+        liveCoachActive={liveCoachActive}
+        voiceEnabled={voiceEnabled}
+        canConfigureGeminiKey={Boolean(onSaveGeminiKey)}
+        geminiKeyStatus={geminiKeyStatus}
+        sessionCount={sessionHistory.length}
+        onToggleLiveCoach={handleToggleLiveCoach}
+        onToggleVoice={() => {
+          setVoiceEnabled((prev) => !prev);
+          onHapticCue?.('light');
+        }}
+        onOpenGeminiKey={() => openGeminiKeyPrompt(null)}
+        onOpenHistory={() => setHistoryVisible(true)}
+        onOpenOnboarding={() => setOnboardingVisible(true)}
+        onClose={() => setToolsVisible(false)}
+      />
+
       <StudioOnboardingModal
         visible={onboardingVisible}
         onComplete={() => {
@@ -1309,23 +1217,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
     paddingTop: ANDROID_TOP_INSET,
-  },
-  topBarWrapper: {
-    flexGrow: 0,
-  },
-  topBarScroll: {
-    flexGrow: 0,
-    maxHeight: 52,
-  },
-  topBarContent: {
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    gap: spacing.xs,
-  },
-  brandTitle: {
-    ...typography.section,
-    color: colors.textPrimary,
-    marginRight: spacing.xs,
   },
   floatingChip: {
     minHeight: MIN_TOUCH_TARGET_DP,

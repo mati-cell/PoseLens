@@ -30,6 +30,15 @@ describe('PoseSearchPolicy', () => {
     expect(
       PoseSearchPolicy.filterGuides(allGuides, 'mejilla').map((guide) => guide.id),
     ).toContain('portrait_hand_on_cheek');
+    expect(
+      PoseSearchPolicy.filterGuides(allGuides, 'editorial').map((guide) => guide.id),
+    ).toContain('stand_no_face');
+    expect(
+      PoseSearchPolicy.filterGuides(allGuides, 'paso').map((guide) => guide.id),
+    ).toContain('stand_kick');
+    expect(
+      PoseSearchPolicy.selectGuidesForPicker(allGuides, 'THREE_QUARTER', [], '').length,
+    ).toBeGreaterThanOrEqual(5);
   });
 
   it('ranks title matches ahead of cue-only matches while returning all guides for blank queries', () => {
@@ -57,6 +66,24 @@ describe('PoseSearchPolicy', () => {
       '',
     );
     expect(categoryAll).toEqual(PoseGuideCatalog.getByCategory('STANDING'));
+
+    const capMatches = PoseSearchPolicy.filterGuides(allGuides, 'gorra');
+    expect(capMatches.map((guide) => guide.id)).toContain('selfie_cap');
+
+    const mirrorHairMatches = PoseSearchPolicy.filterGuides(allGuides, 'espejo pelo');
+    expect(mirrorHairMatches.map((guide) => guide.id)).toContain('mirror_hair_ruffle');
+
+    const mirrorBackMatches = PoseSearchPolicy.filterGuides(allGuides, 'espaldas');
+    expect(mirrorBackMatches.map((guide) => guide.id)).toContain('mirror_back_stance');
+
+    const phoneLeanMatches = PoseSearchPolicy.filterGuides(allGuides, 'celular columna');
+    expect(phoneLeanMatches.map((guide) => guide.id)).toContain('stand_lean_phone');
+
+    const seatedBackMatches = PoseSearchPolicy.filterGuides(allGuides, 'sentado atras');
+    expect(seatedBackMatches.map((guide) => guide.id)).toContain('seated_gaze_back');
+
+    const editorialFistMatches = PoseSearchPolicy.filterGuides(allGuides, 'editorial puno');
+    expect(editorialFistMatches.map((guide) => guide.id)).toContain('portrait_bored');
 
     expect(QUICK_SEARCH_SUGGESTIONS.length).toBeGreaterThanOrEqual(4);
   });

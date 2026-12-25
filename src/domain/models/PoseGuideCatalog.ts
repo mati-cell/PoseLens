@@ -1,7 +1,7 @@
 import type { PoseCategory, PoseGuide, PoseSubjectGender } from '@domain/models/PoseGuide';
 
 const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
-  // A. STANDING (9)
+  // A. STANDING (6 — full body)
   {
     id: 'standing_pockets_stride',
     title: 'Bolsillos + paso',
@@ -13,36 +13,6 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     shotPlan: { cameraHeight: 'WAIST', recommendedZoom: 1, angleHint: 'Recto' },
   },
   {
-    id: 'standing_cuff_adjust',
-    title: 'Ajustando puño o reloj',
-    category: 'STANDING',
-    subjectGender: 'MALE',
-    overlayKey: 'standing_cuff_adjust',
-    subjectCue: 'Mirando levemente hacia abajo mientras se acomoda el reloj o la manga con la otra mano.',
-    photographerCue: 'Plano medio (desde las rodillas hacia arriba), luz lateral.',
-    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1.5, angleHint: 'Recto' },
-  },
-  {
-    id: 'standing_arms_relaxed',
-    title: 'Brazos cruzados relajados',
-    category: 'STANDING',
-    subjectGender: 'MALE',
-    overlayKey: 'standing_arms_relaxed',
-    subjectCue: 'Hombros abajo, brazos cruzados sin apretar, mentón apenas levantado, mirada al costado.',
-    photographerCue: 'A la altura de los ojos, con fondo desenfocado si es posible.',
-    shotPlan: { cameraHeight: 'EYE_LEVEL', recommendedZoom: 1.5, angleHint: 'Recto' },
-  },
-  {
-    id: 'standing_jacket_shoulder',
-    title: 'Campera al hombro',
-    category: 'STANDING',
-    subjectGender: 'MALE',
-    overlayKey: 'standing_jacket_shoulder',
-    subjectCue: 'Campera o buzo colgado sobre un hombro sostenido con dos dedos; cuerpo recto y relajado.',
-    photographerCue: 'Tomar de frente en 3/4 a distancia media.',
-    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1, angleHint: 'Recto' },
-  },
-  {
     id: 'standing_both_pockets',
     title: 'Doble bolsillo + mirada lateral',
     category: 'STANDING',
@@ -51,16 +21,6 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     subjectCue: 'Ambas manos en los bolsillos (pulgares afuera), peso cargado en una pierna, cabeza girada.',
     photographerCue: 'Cuerpo entero o plano americano, ángulo recto.',
     shotPlan: { cameraHeight: 'WAIST', recommendedZoom: 1, angleHint: 'Recto' },
-  },
-  {
-    id: 'standing_hair_fix',
-    title: 'Mano en el pelo',
-    category: 'STANDING',
-    subjectGender: 'MALE',
-    overlayKey: 'standing_hair_fix',
-    subjectCue: 'Una mano pasando suavemente por el pelo o la nuca, la otra abajo, expresión tranquila.',
-    photographerCue: 'Plano medio, aprovechar luz natural lateral.',
-    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1.5, angleHint: 'Recto' },
   },
   {
     id: 'standing_jacket_put_on',
@@ -91,6 +51,78 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     subjectCue: 'Vaso de café a la altura del pecho con una mano, la otra en el bolsillo y mirada lateral.',
     photographerCue: 'Cuerpo entero a la altura del pecho, cuidando que el vaso no tape el rostro.',
     shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1, angleHint: 'Recto' },
+  },
+  {
+    id: 'stand_kick',
+    title: 'Paso amplio al frente',
+    category: 'STANDING',
+    subjectGender: 'MALE',
+    overlayKey: 'stand_kick',
+    subjectCue: 'Dando un paso dinámico y amplio hacia adelante con una mano en el bolsillo y brazo suelto en equilibrio.',
+    photographerCue: 'Cuerpo entero desde ángulo bajo capturando el movimiento del paso sin cortar zapatillas.',
+    shotPlan: { cameraHeight: 'LOW', recommendedZoom: 1, angleHint: 'Leve contrapicado' },
+  },
+
+  // B. THREE_QUARTER (6 — plano americano 3/4)
+  {
+    id: 'standing_cuff_adjust',
+    title: 'Ajustando puño o reloj',
+    category: 'THREE_QUARTER',
+    subjectGender: 'MALE',
+    overlayKey: 'standing_cuff_adjust',
+    subjectCue: 'Mirando levemente hacia abajo mientras se acomoda el reloj o la manga con la otra mano.',
+    photographerCue: 'Plano medio (desde las rodillas hacia arriba), luz lateral.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1.5, angleHint: 'Recto' },
+  },
+  {
+    id: 'standing_arms_relaxed',
+    title: 'Brazos cruzados relajados',
+    category: 'THREE_QUARTER',
+    subjectGender: 'MALE',
+    overlayKey: 'standing_arms_relaxed',
+    subjectCue: 'Hombros abajo, brazos cruzados sin apretar, mentón apenas levantado, mirada al costado.',
+    photographerCue: 'A la altura de los ojos, con fondo desenfocado si es posible.',
+    shotPlan: { cameraHeight: 'EYE_LEVEL', recommendedZoom: 1.5, angleHint: 'Recto' },
+  },
+  {
+    id: 'standing_jacket_shoulder',
+    title: 'Campera al hombro',
+    category: 'THREE_QUARTER',
+    subjectGender: 'MALE',
+    overlayKey: 'standing_jacket_shoulder',
+    subjectCue: 'Campera o buzo colgado sobre un hombro sostenido con dos dedos; cuerpo recto y relajado.',
+    photographerCue: 'Tomar en plano americano 3/4 a distancia media.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1.5, angleHint: 'Recto' },
+  },
+  {
+    id: 'standing_hair_fix',
+    title: 'Mano en el pelo',
+    category: 'THREE_QUARTER',
+    subjectGender: 'MALE',
+    overlayKey: 'standing_hair_fix',
+    subjectCue: 'Una mano pasando suavemente por el pelo o la nuca, la otra abajo, expresión tranquila.',
+    photographerCue: 'Plano medio, aprovechar luz natural lateral.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1.5, angleHint: 'Recto' },
+  },
+  {
+    id: 'stand_no_face',
+    title: 'Rostro cubierto editorial',
+    category: 'THREE_QUARTER',
+    subjectGender: 'MALE',
+    overlayKey: 'stand_no_face',
+    subjectCue: 'Un brazo cruzado al frente mientras la otra mano cubre parcialmente ojos y frente en gesto editorial.',
+    photographerCue: 'Plano americano 3/4 con luz lateral suave resaltando textura del outfit.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1.5, angleHint: 'Recto' },
+  },
+  {
+    id: 'stand_lean_phone',
+    title: 'Apoyado con celular',
+    category: 'THREE_QUARTER',
+    subjectGender: 'MALE',
+    overlayKey: 'stand_lean_phone',
+    subjectCue: 'Hombro apoyado de costado en columna o pared mientras sostiene y mira el celular relajado.',
+    photographerCue: 'Plano americano 3/4 (1.5×) a la altura de la cintura aprovechando luz lateral suave.',
+    shotPlan: { cameraHeight: 'WAIST', recommendedZoom: 1.5, angleHint: 'Recto' },
   },
 
   // B. LEANING (5)
@@ -145,7 +177,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1, angleHint: 'Recto' },
   },
 
-  // C. SEATED (7)
+  // C. SEATED (10)
   {
     id: 'seated_steps_elbows',
     title: 'Escalón urbano abierto',
@@ -216,6 +248,36 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     photographerCue: 'A la altura de los ojos en tres cuartos, dejando aire hacia el lado donde mira.',
     shotPlan: { cameraHeight: 'EYE_LEVEL', recommendedZoom: 1.5, angleHint: 'Recto' },
   },
+  {
+    id: 'seated_gaze_back',
+    title: 'Sentado mirando atrás',
+    category: 'SEATED',
+    subjectGender: 'MALE',
+    overlayKey: 'seated_gaze_back',
+    subjectCue: 'Sentado en perfil tres cuartos girando torso y cabeza por encima del hombro hacia el lente.',
+    photographerCue: 'Altura del pecho con zoom 1.5× dejando aire hacia el lado de la mirada.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1.5, angleHint: 'Recto' },
+  },
+  {
+    id: 'seated_turned_away',
+    title: 'Sentado de lado cruzado',
+    category: 'SEATED',
+    subjectGender: 'MALE',
+    overlayKey: 'seated_turned_away',
+    subjectCue: 'Sentado en 3/4 con un tobillo cruzado alto sobre la rodilla opuesta, mirando al costado.',
+    photographerCue: 'Altura del pecho en 1.5× encuadrando piernas completas sin cortar zapatillas.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1.5, angleHint: 'Recto' },
+  },
+  {
+    id: 'seated_spread_out',
+    title: 'Sentado amplio en banco',
+    category: 'SEATED',
+    subjectGender: 'MALE',
+    overlayKey: 'seated_spread_out',
+    subjectCue: 'Ambos brazos extendidos sobre el respaldo del banco y piernas abiertas con actitud segura.',
+    photographerCue: 'Altura de cintura con 1× para abarcar todo el ancho de brazos y entorno.',
+    shotPlan: { cameraHeight: 'WAIST', recommendedZoom: 1, angleHint: 'Recto' },
+  },
 
   // D. WALKING (4)
   {
@@ -259,7 +321,7 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1.5, angleHint: 'Recto' },
   },
 
-  // E. MIRROR (5)
+  // E. MIRROR (7)
   {
     id: 'mirror_classic_chest',
     title: 'Espejo clásico',
@@ -310,8 +372,28 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     photographerCue: 'Encuadrar de cuerpo completo mostrando zapatillas y silueta sin cortar arriba.',
     shotPlan: { cameraHeight: 'LOW', recommendedZoom: 1, angleHint: 'Recto' },
   },
+  {
+    id: 'mirror_back_stance',
+    title: 'Espejo de espaldas',
+    category: 'MIRROR',
+    subjectGender: 'MALE',
+    overlayKey: 'mirror_back_stance',
+    subjectCue: 'Tres cuartos de espaldas al espejo, girando la cabeza sobre el hombro con el celular en mano.',
+    photographerCue: 'Encuadrar el reflejo desde la altura del pecho dejando aire arriba y visibilidad del outfit.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1, angleHint: 'Recto' },
+  },
+  {
+    id: 'mirror_hair_ruffle',
+    title: 'Espejo tocando el pelo',
+    category: 'MIRROR',
+    subjectGender: 'MALE',
+    overlayKey: 'mirror_hair_ruffle',
+    subjectCue: 'Celular al pecho frente al espejo mientras la mano libre acomoda o despeina el pelo.',
+    photographerCue: 'Altura del pecho (1×) mostrando cuerpo completo y codo sin cortar arriba.',
+    shotPlan: { cameraHeight: 'CHEST', recommendedZoom: 1, angleHint: 'Recto' },
+  },
 
-  // F. SELFIE (5)
+  // F. SELFIE (6)
   {
     id: 'selfie_high_three_quarter',
     title: 'Ángulo alto 3/4',
@@ -362,8 +444,18 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     photographerCue: 'Lente normal (1×) a brazo medio con luz frontal uniforme sin reflejos fuertes.',
     shotPlan: { cameraHeight: 'EYE_LEVEL', recommendedZoom: 1, angleHint: 'Recto' },
   },
+  {
+    id: 'selfie_cap',
+    title: 'Selfie con gorra',
+    category: 'SELFIE',
+    subjectGender: 'MALE',
+    overlayKey: 'selfie_cap',
+    subjectCue: 'Brazo extendido sosteniendo el celular mientras la otra mano toca la visera de la gorra.',
+    photographerCue: 'Nivel de ojos con angular normal (1×) sin cortar la parte alta de la gorra.',
+    shotPlan: { cameraHeight: 'EYE_LEVEL', recommendedZoom: 1, angleHint: 'Recto' },
+  },
 
-  // G. PORTRAIT (5)
+  // G. PORTRAIT (6)
   {
     id: 'portrait_collar_adjust',
     title: 'Ajustando cuello o solapa',
@@ -412,6 +504,16 @@ const BUILT_IN_GUIDES: readonly PoseGuide[] = Object.freeze([
     overlayKey: 'portrait_hand_on_cheek',
     subjectCue: 'Una mano apoyada suavemente sobre la mejilla y mandíbula mientras inclina levemente la cabeza.',
     photographerCue: 'Plano corto desde el pecho a la altura de los ojos con luz suave lateral.',
+    shotPlan: { cameraHeight: 'EYE_LEVEL', recommendedZoom: 2, angleHint: 'Recto' },
+  },
+  {
+    id: 'portrait_bored',
+    title: 'Retrato puño en mandíbula',
+    category: 'PORTRAIT',
+    subjectGender: 'MALE',
+    overlayKey: 'portrait_bored',
+    subjectCue: 'Primer plano editorial apoyando mejilla y mandíbula sobre el puño relajado.',
+    photographerCue: 'Nivel de ojos con zoom 2× y luz suave lateral resaltando el gesto calmo.',
     shotPlan: { cameraHeight: 'EYE_LEVEL', recommendedZoom: 2, angleHint: 'Recto' },
   },
 ]);

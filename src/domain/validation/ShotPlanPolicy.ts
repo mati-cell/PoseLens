@@ -40,6 +40,7 @@ const MULTIPLIER_BY_PRESET_ID: Record<CameraZoomPreset['id'], RecommendedZoomMul
 
 const FALLBACK_PLAN_BY_CATEGORY: Record<PoseCategory, CameraShotPlan> = {
   STANDING: { cameraHeight: 'WAIST', recommendedZoom: 1, angleHint: 'Recto' },
+  THREE_QUARTER: { cameraHeight: 'CHEST', recommendedZoom: 1.5, angleHint: 'Recto' },
   LEANING: { cameraHeight: 'CHEST', recommendedZoom: 1, angleHint: 'Recto' },
   SEATED: { cameraHeight: 'CHEST', recommendedZoom: 1.5, angleHint: 'Recto' },
   WALKING: { cameraHeight: 'WAIST', recommendedZoom: 1, angleHint: 'Recto' },

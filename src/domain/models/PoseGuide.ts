@@ -2,6 +2,7 @@ import type { CameraShotPlan } from '@domain/validation/ShotPlanPolicy';
 
 export type PoseCategory =
   | 'STANDING'
+  | 'THREE_QUARTER'
   | 'LEANING'
   | 'SEATED'
   | 'WALKING'
@@ -21,6 +22,9 @@ export const POSE_GUIDE_IDS = [
   'standing_jacket_put_on',
   'standing_belt_adjust',
   'standing_coffee_hold',
+  'stand_kick',
+  'stand_no_face',
+  'stand_lean_phone',
   'leaning_wall_shoulder',
   'leaning_railing_back',
   'leaning_railing_front',
@@ -33,6 +37,9 @@ export const POSE_GUIDE_IDS = [
   'seated_bench_wide',
   'seated_long_legs',
   'seated_crossed_look_away',
+  'seated_gaze_back',
+  'seated_turned_away',
+  'seated_spread_out',
   'walking_side_stride',
   'walking_over_shoulder',
   'walking_towards_camera',
@@ -42,16 +49,20 @@ export const POSE_GUIDE_IDS = [
   'mirror_hip_casual',
   'mirror_face_hidden',
   'mirror_side_crouch',
+  'mirror_back_stance',
+  'mirror_hair_ruffle',
   'selfie_high_three_quarter',
   'selfie_eye_level_calm',
   'selfie_hand_chin',
   'selfie_outdoor_horizon',
   'selfie_sunglasses',
+  'selfie_cap',
   'portrait_collar_adjust',
   'portrait_profile_turn',
   'portrait_arms_folded_close',
   'portrait_over_shoulder_close',
   'portrait_hand_on_cheek',
+  'portrait_bored',
 ] as const;
 
 export type PoseGuideId = (typeof POSE_GUIDE_IDS)[number];

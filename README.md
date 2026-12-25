@@ -1,13 +1,15 @@
 # PoseLens
 
-**PoseLens** (`v1.1.1`) is a mobile pose-direction studio and photography assistant built with Clean Architecture and TypeScript. It centers capture around a curated **32-pose** visual mannequin catalog overlaid transparently on a live camera viewfinder, paired with a continuous tactile opacity dial, `3×3` rule-of-thirds composition grid, hardware rear flash, native horizon level, screen-based Soft Light, quick pinch-to-zoom shot review with pose comparison, optional Gemini live coaching, and intelligent burst curation (`POST` / `KEEP` / `DELETE`).
+**PoseLens** (`v1.2.0`) is a mobile pose-direction studio and photography assistant built with Clean Architecture and TypeScript. It centers capture around a curated **50-pose** visual mannequin catalog overlaid transparently on a live camera viewfinder, paired with fast pose search, grouped top HUD controls, a configurable intervalometer timer, smart per-pose shot height & zoom guidance, a continuous tactile opacity dial, `3×3` composition grid, hardware rear flash, native horizon level, screen-based Soft Light, quick pinch-to-zoom shot review with pose comparison, optional Gemini live coaching, and intelligent burst curation (`POST` / `KEEP` / `DELETE`).
 
 ---
 
 ## Core Capabilities
 
-- **32-Pose Male Visual Catalog & Overlays**: Curated guide library across **7 categories** (`STANDING` · 6, `LEANING` · 5, `SEATED` · 5, `WALKING` · 4, `MIRROR` · 4, `SELFIE` · 4, `PORTRAIT` · 4), each paired with a unified matte warm-ivory sculptural mannequin transparent overlay (`540×960` px RGBA) and subtle slate-gray architectural support references where needed.
-- **iOS-Style Minimalist Camera Studio**: Edge-to-edge viewfinder with floating dark translucent pills (`rgba(15, 15, 18, 0.62)` and hairline borders), an animated iPhone-style shutter with `expo-haptics` feedback, camera zoom presets (`1×`, `1.5×`, `2×`), horizontal mirroring, and capture countdown timer (`0s`, `3s`, `5s`, `10s`).
+- **50-Pose Male Visual Catalog & `3/4` Category**: Curated guide library across **8 categories** (`STANDING` · 6, `THREE_QUARTER` · 6, `LEANING` · 5, `SEATED` · 10, `WALKING` · 4, `MIRROR` · 7, `SELFIE` · 6, `PORTRAIT` · 6), rendered in a unified matte warm-ivory sculptural mannequin style (`540×960` px RGBA, transparent background) with subtle slate-gray architectural props where appropriate.
+- **Fast Search & Redesigned `PosePickerModal`**: Instant diacritic-insensitive search (`PoseSearchPolicy`), quick suggestion chips, category/favorites tabs, and minimalist 2-column mannequin cards.
+- **Compact iOS-Style HUD & Shot Plan Alignment**: Grouped translucent top HUD capsule (`StudioTopHudBar`) paired with `StudioToolsModal` for secondary controls, an animated iPhone-style shutter button with `expo-haptics`, camera zoom presets (`1×`, `1.5×`, `2×`), and per-pose camera height & zoom guidance (`ShotPlanPolicy`) with a one-tap alignment pill.
+- **Integrated Timer & Intervalometer**: Select capture countdown delay alongside automated multi-shot interval sequences (`IntervalometerPolicy`, `TimerSettingsModal`) designed for solo and tripod shooting.
 - **Tactile Opacity Dial (`15%–85%`)**: Minimalist continuous horizontal ruler (`OpacityDialControl`) in `5%` quantized haptic steps with highlighted `20% / 45% / 70%` reference marks, live tabular readout, and one-tap preset cycling—compatible with persisted `StudioPreferences`.
 - **Optional `3×3` Rule-of-Thirds Grid & Clean Preview**: Lightweight hairline `CompositionGridOverlay` (`rgba(255, 255, 255, 0.28)`), persisted cleanly via `showCompositionGrid` (`false` by default) and automatically hidden together with all studio controls on a single-tap Clean Preview toggle (`StudioChromeVisibilityPolicy`, Reduce Motion aware).
 - **Hardware Rear Flash & Horizon Level Indicator**: Rear flash cycling (`Off` / `Auto` / `On`, automatic `off` fallback on front camera via `CameraFlashPolicy`) and a live `expo-sensors` roll horizon level (`HorizonLevelIndicator`, low-pass smoothing, single haptic cue within `±1.5°`, `AppState`-aware lifecycle).
@@ -23,9 +25,9 @@ PoseLens is structured around **Clean Architecture** and **Ports & Adapters**, e
 
 ```mermaid
 flowchart TD
-    P["Presentation Layer<br/>(StudioScreen, CameraStudioContainer, PoseOverlayCanvas, OpacityDialControl, CompositionGridOverlay, HorizonLevelIndicator, GeminiKeyModal, LastShotReviewModal, PosePickerModal, BurstCurationSheet)"]
+    P["Presentation Layer<br/>(StudioScreen, CameraStudioContainer, StudioTopHudBar, StudioToolsModal, TimerSettingsModal, PoseOverlayCanvas, OpacityDialControl, CompositionGridOverlay, HorizonLevelIndicator, GeminiKeyModal, LastShotReviewModal, PosePickerModal, BurstCurationSheet)"]
     A["Application Layer<br/>(ManageStudioPreferencesUseCase, ManageGeminiKeyUseCase, CoachPoseSessionUseCase, CurateBurstUseCase, AdjustSoftLightUseCase, ManageCuratedShotUseCase, ManageSessionHistoryUseCase)"]
-    D["Domain Layer<br/>(PoseGuideCatalog, StudioPreferences, GeminiKeyPolicy, OverlayOpacityDialPolicy, OverlayTransformPolicy, StudioChromeVisibilityPolicy, HorizonLevelPolicy, CameraFlashPolicy, LastShotReviewPolicy, LastShotZoomPolicy, BurstValidator, CurationPolicy)"]
+    D["Domain Layer<br/>(PoseGuideCatalog, StudioPreferences, PoseSearchPolicy, ShotPlanPolicy, IntervalometerPolicy, GeminiKeyPolicy, OverlayOpacityDialPolicy, OverlayTransformPolicy, StudioChromeVisibilityPolicy, HorizonLevelPolicy, CameraFlashPolicy, LastShotReviewPolicy, LastShotZoomPolicy, BurstValidator, CurationPolicy)"]
     I["Infrastructure Layer<br/>(Gemini Adapters, ExpoPreferencesAdapter, ExpoGeminiKeyStorageAdapter, ExpoAccelerometerAdapter, ExpoHapticsAdapter, ExpoImageNormalizerAdapter, ExpoSpeech, ExpoBrightness, MediaLibrary)"]
 
     P --> A
@@ -37,10 +39,10 @@ flowchart TD
 
 | Layer | Directory | Responsibility |
 | :--- | :--- | :--- |
-| **Domain** | `src/domain/` | Pure entities (`PoseGuide`, `PoseGuideCatalog`, `StudioPreferences`, `CoachingFeedback`, `ShotCandidate`, `SoftLightConfig`), deterministic validation policies (`GeminiKeyPolicy`, `OverlayOpacityDialPolicy`, `OverlayTransformPolicy`, `OverlayDisplayPolicy`, `StudioChromeVisibilityPolicy`, `HorizonLevelPolicy`, `CameraFlashPolicy`, `LastShotReviewPolicy`, `LastShotZoomPolicy`, `FavoritePosesPolicy`, `PoseNavigationPolicy`, `CameraZoomPolicy`, `BurstValidator`, `CurationPolicy`, `SoftLightPolicy`, `ImagePayloadPolicy`), and service ports. Zero external framework dependencies. |
+| **Domain** | `src/domain/` | Pure entities (`PoseGuide`, `PoseGuideCatalog`, `StudioPreferences`, `CoachingFeedback`, `ShotCandidate`, `SoftLightConfig`), deterministic validation policies (`PoseSearchPolicy`, `ShotPlanPolicy`, `IntervalometerPolicy`, `GeminiKeyPolicy`, `OverlayOpacityDialPolicy`, `OverlayTransformPolicy`, `OverlayDisplayPolicy`, `StudioChromeVisibilityPolicy`, `HorizonLevelPolicy`, `CameraFlashPolicy`, `LastShotReviewPolicy`, `LastShotZoomPolicy`, `FavoritePosesPolicy`, `PoseNavigationPolicy`, `CameraZoomPolicy`, `BurstValidator`, `CurationPolicy`, `SoftLightPolicy`, `ImagePayloadPolicy`), and service ports. Zero external framework dependencies. |
 | **Application** | `src/application/` | Use cases coordinating domain policies and ports (`ManageStudioPreferencesUseCase`, `ManageGeminiKeyUseCase`, `CoachPoseSessionUseCase`, `CurateBurstUseCase`, `AdjustSoftLightUseCase`, `ManageCuratedShotUseCase`, `ManageSessionHistoryUseCase`). |
 | **Infrastructure** | `src/infrastructure/` | Concrete adapters for Google Gemini (`GeminiHttpClient`, `GeminiPoseCoachAdapter`, `GeminiPhotoCuratorAdapter`, `GeminiResponseParser`), `expo-sensors`, `expo-file-system`, `expo-media-library`, `expo-image-manipulator`, `expo-brightness`, `expo-speech`, and `expo-haptics`. |
-| **Presentation** | `src/presentation/` | Design tokens, SVG icons (`StudioIcons`), camera container (`CameraStudioContainer`), iOS-inspired `StudioScreen`, tactile `PoseOverlayCanvas`, `OpacityDialControl`, `CompositionGridOverlay`, `HorizonLevelIndicator`, `GeminiKeyModal`, `LastShotReviewModal`, `PosePickerModal`, `SoftLightOverlay`, `SessionHistoryModal`, and `BurstCurationSheet`. |
+| **Presentation** | `src/presentation/` | Design tokens, SVG icons (`StudioIcons`), camera container (`CameraStudioContainer`), iOS-inspired `StudioScreen`, `StudioTopHudBar`, `StudioToolsModal`, `TimerSettingsModal`, tactile `PoseOverlayCanvas`, `OpacityDialControl`, `CompositionGridOverlay`, `HorizonLevelIndicator`, `GeminiKeyModal`, `LastShotReviewModal`, `PosePickerModal`, `SoftLightOverlay`, `SessionHistoryModal`, and `BurstCurationSheet`. |
 
 ---
 
@@ -48,7 +50,7 @@ flowchart TD
 
 - **Framework**: React Native + Expo (SDK 54) + TypeScript (`strict` & `exactOptionalPropertyTypes` enabled)
 - **Native Modules**: `expo-camera`, `expo-sensors`, `expo-haptics`, `expo-speech`, `expo-image-manipulator`, `expo-brightness`, `expo-file-system`, `expo-media-library`, `react-native-svg`
-- **Testing & Quality**: Vitest (**48 test files / 163 unit, integration & architecture boundary tests**), ESLint, TypeScript checks, Android bundle export verification
+- **Testing & Quality**: Vitest (**51 test files / 177 unit, integration & architecture boundary tests**), ESLint, TypeScript checks, Android bundle export verification
 - **AI & Curation**: Google Gemini API (multimodal frame analysis & structured JSON burst curation)
 - **Architecture**: Clean Architecture, SOLID principles, Selective TDD (Red → Green → Refactor)
 
@@ -58,7 +60,7 @@ flowchart TD
 
 ```text
 PoseLens/
-├── assets/poses/            # 32 transparent RGBA mannequin overlays (540×960 px)
+├── assets/poses/            # 50 transparent RGBA mannequin overlays (540×960 px)
 ├── .github/workflows/ci.yml # Automated CI (lint + typecheck + vitest)
 ├── eas.json                 # EAS Build profiles (preview APK & production AAB)
 ├── App.tsx                  # Root application shell
@@ -132,7 +134,7 @@ PoseLens/
 
 ## Building the Android APK (`EAS Build`)
 
-PoseLens includes [eas.json](eas.json) configured for internal `.apk` distribution under `build.preview` (Android package `com.matiasribco.poselens`, version `1.1.1`).
+PoseLens includes [eas.json](eas.json) configured for internal `.apk` distribution under `build.preview` (Android package `com.matiasribco.poselens`, version `1.2.0`, `versionCode 3`).
 
 1. **Install and sign in to EAS CLI**
 

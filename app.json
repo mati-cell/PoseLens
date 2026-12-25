@@ -2,7 +2,7 @@
   "expo": {
     "name": "PoseLens",
     "slug": "mts",
-    "version": "1.1.1",
+    "version": "1.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "platforms": [
@@ -44,7 +44,7 @@
     },
     "android": {
       "package": "com.matiasribco.poselens",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#0B0D12"
       },

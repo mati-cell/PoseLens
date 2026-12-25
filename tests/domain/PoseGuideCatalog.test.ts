@@ -4,22 +4,22 @@ import { PoseGuideCatalog } from '@domain/models/PoseGuideCatalog';
 
 const EXPECTED_CATEGORY_COUNTS: Record<PoseCategory, number> = {
   STANDING: 6,
-  THREE_QUARTER: 5,
+  THREE_QUARTER: 6,
   LEANING: 5,
-  SEATED: 7,
+  SEATED: 10,
   WALKING: 4,
-  MIRROR: 6,
-  SELFIE: 5,
-  PORTRAIT: 5,
+  MIRROR: 7,
+  SELFIE: 6,
+  PORTRAIT: 6,
 };
 
 describe('PoseGuideCatalog', () => {
-  it('contains 43 unique male pose guides across 8 categories with subjectCue and photographerCue', () => {
+  it('contains 50 unique male pose guides across 8 categories with subjectCue and photographerCue', () => {
     const all = PoseGuideCatalog.getAll();
     const ids = new Set(all.map((guide) => guide.id));
 
-    expect(all).toHaveLength(43);
-    expect(ids.size).toBe(43);
+    expect(all).toHaveLength(50);
+    expect(ids.size).toBe(50);
 
     for (const guide of all) {
       expect(guide.title.trim().length).toBeGreaterThan(0);
@@ -43,7 +43,14 @@ describe('PoseGuideCatalog', () => {
     expect(PoseGuideCatalog.findById('standing_cuff_adjust')?.category).toBe('THREE_QUARTER');
     expect(PoseGuideCatalog.findById('stand_no_face')?.category).toBe('THREE_QUARTER');
     expect(PoseGuideCatalog.findById('stand_kick')?.category).toBe('STANDING');
+    expect(PoseGuideCatalog.findById('stand_lean_phone')?.category).toBe('THREE_QUARTER');
     expect(PoseGuideCatalog.findById('mirror_back_stance')?.category).toBe('MIRROR');
+    expect(PoseGuideCatalog.findById('mirror_hair_ruffle')?.category).toBe('MIRROR');
+    expect(PoseGuideCatalog.findById('seated_gaze_back')?.category).toBe('SEATED');
+    expect(PoseGuideCatalog.findById('seated_turned_away')?.category).toBe('SEATED');
+    expect(PoseGuideCatalog.findById('seated_spread_out')?.category).toBe('SEATED');
+    expect(PoseGuideCatalog.findById('selfie_cap')?.category).toBe('SELFIE');
+    expect(PoseGuideCatalog.findById('portrait_bored')?.category).toBe('PORTRAIT');
     expect(PoseGuideCatalog.findById('selfie_hand_chin')?.category).toBe('SELFIE');
     expect(PoseGuideCatalog.findById('selfie_sunglasses')?.category).toBe('SELFIE');
     expect(PoseGuideCatalog.findById('mirror_classic_chest')?.category).toBe('MIRROR');

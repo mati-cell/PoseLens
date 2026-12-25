@@ -67,6 +67,24 @@ describe('PoseSearchPolicy', () => {
     );
     expect(categoryAll).toEqual(PoseGuideCatalog.getByCategory('STANDING'));
 
+    const capMatches = PoseSearchPolicy.filterGuides(allGuides, 'gorra');
+    expect(capMatches.map((guide) => guide.id)).toContain('selfie_cap');
+
+    const mirrorHairMatches = PoseSearchPolicy.filterGuides(allGuides, 'espejo pelo');
+    expect(mirrorHairMatches.map((guide) => guide.id)).toContain('mirror_hair_ruffle');
+
+    const mirrorBackMatches = PoseSearchPolicy.filterGuides(allGuides, 'espaldas');
+    expect(mirrorBackMatches.map((guide) => guide.id)).toContain('mirror_back_stance');
+
+    const phoneLeanMatches = PoseSearchPolicy.filterGuides(allGuides, 'celular columna');
+    expect(phoneLeanMatches.map((guide) => guide.id)).toContain('stand_lean_phone');
+
+    const seatedBackMatches = PoseSearchPolicy.filterGuides(allGuides, 'sentado atras');
+    expect(seatedBackMatches.map((guide) => guide.id)).toContain('seated_gaze_back');
+
+    const editorialFistMatches = PoseSearchPolicy.filterGuides(allGuides, 'editorial puno');
+    expect(editorialFistMatches.map((guide) => guide.id)).toContain('portrait_bored');
+
     expect(QUICK_SEARCH_SUGGESTIONS.length).toBeGreaterThanOrEqual(4);
   });
 });

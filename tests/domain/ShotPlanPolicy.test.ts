@@ -107,7 +107,7 @@ describe('ShotPlanPolicy', () => {
 
   it('covers 100% of the built-in pose catalog with explicit coherent shot plans', () => {
     const guides = PoseGuideCatalog.getAll();
-    expect(guides.length).toBeGreaterThanOrEqual(42);
+    expect(guides.length).toBeGreaterThanOrEqual(50);
 
     for (const guide of guides) {
       expect(guide.shotPlan, `Missing explicit shotPlan on ${guide.id}`).toBeDefined();
